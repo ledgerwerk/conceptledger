@@ -221,3 +221,5 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+conceptledger/_version.py
+context_conceptledger*.*

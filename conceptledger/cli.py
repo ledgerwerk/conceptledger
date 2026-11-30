@@ -1,0 +1,301 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from conceptledger import __version__
+from conceptledger.captures import add_capture, camera_capture, clear_captures, list_captures
+from conceptledger.context import build_context
+from conceptledger.errors import ConceptledgerError
+from conceptledger.project import DEFAULT_EXTERNAL_ROOT, init_project, load_paths
+from conceptledger.store import (
+    approve_prompt,
+    artifact_path,
+    get_active,
+    list_concepts,
+    new_concept,
+    select_concept,
+    set_active,
+    write_artifact,
+)
+
+app = typer.Typer(
+    no_args_is_help=True, help="Refine source-aware software concepts before planning."
+)
+capture_app = typer.Typer(no_args_is_help=True, help="Manage checkout-local image captures.")
+idea_app = typer.Typer(no_args_is_help=True, help="Manage the normalized idea artifact.")
+review_app = typer.Typer(no_args_is_help=True, help="Manage source-aware review conclusions.")
+prompt_app = typer.Typer(no_args_is_help=True, help="Manage the downstream planning prompt.")
+app.add_typer(capture_app, name="capture")
+app.add_typer(idea_app, name="idea")
+app.add_typer(review_app, name="review")
+app.add_typer(prompt_app, name="prompt")
+console = Console()
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+@app.callback()
+def main_callback(
+    version: Annotated[
+        bool,
+        typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
+    ] = False,
+) -> None:
+    del version
+
+
+@app.command()
+def init(
+    external_root: Annotated[
+        str,
+        typer.Option("--external-root", help="Project-relative Ledgercore external store root."),
+    ] = DEFAULT_EXTERNAL_ROOT,
+) -> None:
+    """Register Conceptledger in the current source project."""
+    paths = init_project(Path.cwd(), external_root=external_root)
+    console.print("Conceptledger initialized")
+    console.print(f"source:  {paths.project_root}")
+    console.print(f"data:    {paths.data_root}")
+    console.print(f"work:    {paths.work_root}")
+
+
+@app.command("new")
+def new_command(title: Annotated[str | None, typer.Argument()] = None) -> None:
+    """Create and activate a new concept."""
+    paths = load_paths(Path.cwd(), initialize_work=True)
+    concept_id = new_concept(paths, title=title)
+    console.print(concept_id)
+
+
+@app.command("use")
+def use_command(selector: str) -> None:
+    """Set the active concept for this checkout."""
+    paths = load_paths(Path.cwd(), initialize_work=True)
+    set_active(paths, selector)
+    console.print(select_concept(paths, selector))
+
+
+@app.command("list")
+def list_command() -> None:
+    """List durable concepts for this project."""
+    paths = load_paths(Path.cwd())
+    active = get_active(paths)
+    table = Table("Active", "ID", "State", "Title")
+    for item in list_concepts(paths):
+        table.add_row(
+            "*" if item.concept_id == active else "", item.concept_id, item.state, item.title or ""
+        )
+    console.print(table)
+
+
+@app.command()
+def status(
+    selector: Annotated[str | None, typer.Argument()] = None,
+    json_output: Annotated[
+        bool, typer.Option("--json", help="Emit machine-readable JSON.")
+    ] = False,
+) -> None:
+    """Show the active/latest concept and its lifecycle state."""
+    paths = load_paths(Path.cwd())
+    payload = build_context(paths, selector)
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+        return
+    console.print(f"Project: {payload['project_root']}")
+    console.print(f"Concept: {payload['concept_id']}")
+    console.print(f"State: {payload['state']}")
+    console.print(f"Source revision: {payload['source_revision'] or '-'}")
+    console.print(f"Temporary captures: {len(payload['captures'])}")
+    for action in payload["next_actions"]:
+        console.print(f"- {action}")
+
+
+@app.command()
+def context(
+    selector: Annotated[str | None, typer.Argument()] = None,
+    json_output: Annotated[
+        bool, typer.Option("--json", help="Emit machine-readable JSON.")
+    ] = False,
+) -> None:
+    """Emit agent-oriented context, including local capture paths."""
+    paths = load_paths(Path.cwd())
+    payload = build_context(paths, selector)
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+        return
+    typer.echo(f"# Conceptledger context\n\nProject root: {payload['project_root']}")
+    typer.echo(f"Source revision: {payload['source_revision'] or 'unknown'}")
+    typer.echo(f"Concept: {payload['concept_id']}\nState: {payload['state']}\n")
+    typer.echo("## Temporary captures")
+    if payload["captures"]:
+        for path in payload["captures"]:
+            typer.echo(f"- {path}")
+    else:
+        typer.echo("- none")
+    typer.echo("\n## Durable artifacts")
+    for name, path in payload["artifacts"].items():
+        typer.echo(f"- {name}: {path or 'missing'}")
+    typer.echo("\n## Next actions")
+    for action in payload["next_actions"]:
+        typer.echo(f"- {action}")
+
+
+@capture_app.command("add")
+def capture_add(
+    images: Annotated[list[Path], typer.Argument(help="One or more image files.")],
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+) -> None:
+    paths = load_paths(Path.cwd(), initialize_work=True)
+    concept_id = select_concept(paths, concept)
+    for image in images:
+        console.print(add_capture(paths, concept_id, image))
+
+
+@capture_app.command("camera")
+def capture_camera(
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+    camera: Annotated[int, typer.Option("--camera", help="Termux camera index.")] = 0,
+) -> None:
+    paths = load_paths(Path.cwd(), initialize_work=True)
+    concept_id = select_concept(paths, concept)
+    console.print(camera_capture(paths, concept_id, camera=camera))
+
+
+@capture_app.command("list")
+def capture_list(concept: Annotated[str | None, typer.Option("--concept", "-c")] = None) -> None:
+    paths = load_paths(Path.cwd())
+    concept_id = select_concept(paths, concept)
+    for path in list_captures(paths, concept_id):
+        typer.echo(str(path))
+
+
+@capture_app.command("clear")
+def capture_clear(
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip confirmation.")] = False,
+) -> None:
+    paths = load_paths(Path.cwd())
+    concept_id = select_concept(paths, concept)
+    captures = list_captures(paths, concept_id)
+    if captures and not yes:
+        typer.confirm(f"Delete {len(captures)} local capture(s)?", abort=True)
+    count = clear_captures(paths, concept_id)
+    console.print(f"Deleted {count} capture(s)")
+
+
+def _artifact_set(
+    kind: str, file: Path, concept: str | None, *, record_revision: bool = False
+) -> None:
+    paths = load_paths(Path.cwd())
+    concept_id = select_concept(paths, concept)
+    content = file.read_text(encoding="utf-8")
+    path = write_artifact(paths, concept_id, kind, content, record_revision=record_revision)
+    console.print(path)
+
+
+def _artifact_show(kind: str, concept: str | None) -> None:
+    paths = load_paths(Path.cwd())
+    concept_id = select_concept(paths, concept)
+    path = artifact_path(paths, concept_id, kind)
+    if not path.is_file():
+        raise ConceptledgerError(f"{path.name} does not exist")
+    typer.echo(path.read_text(encoding="utf-8"), nl=False)
+
+
+@idea_app.command("set")
+def idea_set(
+    file: Annotated[Path, typer.Option("--file", exists=True, dir_okay=False, readable=True)],
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+) -> None:
+    """Store the reviewed transcription/ASCII representation as idea.md."""
+    _artifact_set("idea", file, concept)
+
+
+@idea_app.command("show")
+def idea_show(concept: Annotated[str | None, typer.Option("--concept", "-c")] = None) -> None:
+    _artifact_show("idea", concept)
+
+
+@review_app.command("set")
+def review_set(
+    file: Annotated[Path, typer.Option("--file", exists=True, dir_okay=False, readable=True)],
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+) -> None:
+    """Store distilled source-aware conclusions and record the source Git revision."""
+    _artifact_set("review", file, concept, record_revision=True)
+
+
+@review_app.command("show")
+def review_show(concept: Annotated[str | None, typer.Option("--concept", "-c")] = None) -> None:
+    _artifact_show("review", concept)
+
+
+@prompt_app.command("set")
+def prompt_set(
+    file: Annotated[Path, typer.Option("--file", exists=True, dir_okay=False, readable=True)],
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+) -> None:
+    """Write prompt.draft.md; approval is a separate human-visible step."""
+    _artifact_set("prompt-draft", file, concept)
+
+
+@prompt_app.command("show")
+def prompt_show(
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+    draft: Annotated[
+        bool, typer.Option("--draft", help="Show the draft instead of approved prompt.")
+    ] = False,
+) -> None:
+    _artifact_show("prompt-draft" if draft else "prompt", concept)
+
+
+@prompt_app.command("path")
+def prompt_path(
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+    draft: Annotated[bool, typer.Option("--draft")] = False,
+) -> None:
+    paths = load_paths(Path.cwd())
+    concept_id = select_concept(paths, concept)
+    path = artifact_path(paths, concept_id, "prompt-draft" if draft else "prompt")
+    typer.echo(str(path))
+
+
+@prompt_app.command("approve")
+def prompt_approve(
+    concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+    yes: Annotated[
+        bool,
+        typer.Option(
+            "--yes",
+            "-y",
+            help="Approve without prompting; use only after explicit user authorization.",
+        ),
+    ] = False,
+) -> None:
+    paths = load_paths(Path.cwd())
+    concept_id = select_concept(paths, concept)
+    draft = artifact_path(paths, concept_id, "prompt-draft")
+    if not draft.is_file():
+        raise ConceptledgerError("prompt.draft.md does not exist")
+    console.print(draft.read_text(encoding="utf-8"))
+    if not yes:
+        typer.confirm("Approve this prompt?", abort=True)
+    console.print(approve_prompt(paths, concept_id))
+
+
+def run() -> None:
+    try:
+        app()
+    except ConceptledgerError as exc:
+        console.print(f"[red]error:[/red] {exc}", style=None)
+        raise typer.Exit(code=1) from exc

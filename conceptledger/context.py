@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from conceptledger.captures import list_captures
+from conceptledger.models import Paths
+from conceptledger.store import artifact_path, concept_state, git_revision, select_concept
+
+
+def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+    concept_id = select_concept(paths, selector)
+    concept_dir = paths.concept_dir(concept_id)
+    artifacts: dict[str, str | None] = {}
+    for name in ("idea", "review", "prompt-draft", "prompt"):
+        path = artifact_path(paths, concept_id, name)
+        artifacts[name] = str(path) if path.is_file() else None
+    return {
+        "project_root": str(paths.project_root),
+        "source_revision": git_revision(paths.project_root),
+        "concept_id": concept_id,
+        "state": concept_state(concept_dir),
+        "concept_dir": str(concept_dir),
+        "captures": [str(path) for path in list_captures(paths, concept_id)],
+        "artifacts": artifacts,
+        "next_actions": _next_actions(concept_dir),
+    }
+
+
+def _next_actions(concept_dir: Path) -> list[str]:
+    if not (concept_dir / "idea.md").is_file():
+        return [
+            "Inspect any temporary captures, transcribe handwriting, convert diagrams to ASCII, then write idea.md.",
+            "Discuss the idea against the source tree before creating a plan.",
+        ]
+    if not (concept_dir / "review.md").is_file():
+        return [
+            "Inspect relevant source code and discuss alternatives with the user.",
+            "Distill conclusions into review.md when the discussion is mature.",
+        ]
+    if not (concept_dir / "prompt.draft.md").is_file():
+        return ["Build a downstream planning prompt as prompt.draft.md for human review."]
+    if not (concept_dir / "prompt.md").is_file():
+        return ["Review/edit prompt.draft.md and explicitly approve it."]
+    return ["The concept has an approved prompt and is ready for downstream planning."]

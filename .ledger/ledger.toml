@@ -1,0 +1,18 @@
+schema_version = 3
+
+[project]
+uuid = "f6ba3d38-6a02-45c7-b1bb-cc51d4d23661"
+name = "conceptledger"
+
+[ledgers.taskledger.mounts.data]
+storage = "external"
+root = "../ledger"
+
+[ledgers.taskledger.mounts.runtime]
+storage = "user-data"
+
+[ledgers.taskledger.mounts.logs]
+storage = "user-data"
+
+[ledgers.taskledger.mounts.indexes]
+storage = "cache"

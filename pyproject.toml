@@ -1,0 +1,75 @@
+[build-system]
+requires = ["setuptools>=69", "wheel", "setuptools_scm[toml]>=8.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "conceptledger"
+description = "Source-aware concept refinement ledger for coding-agent workflows"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{name = "Conceptledger Contributors"}]
+maintainers = [{name = "Holger Nahrstaedt"}]
+keywords = ["cli", "ledgerwerk", "concepts", "coding-agent", "planning", "ideas"]
+dependencies = [
+    "typer>=0.12",
+    "rich>=13",
+    "tomlkit>=0.13,<1",
+    "ledgercore>=0.6.0,<0.7.0",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: Utilities",
+    "Typing :: Typed",
+]
+dynamic = ["version"]
+
+[project.scripts]
+conceptledger = "conceptledger.launcher:main"
+
+[project.urls]
+Homepage = "https://github.com/ledgerwerk/conceptledger"
+Repository = "https://github.com/ledgerwerk/conceptledger"
+Issues = "https://github.com/ledgerwerk/conceptledger/issues"
+
+[project.optional-dependencies]
+dev = [
+    "build",
+    "mypy",
+    "pytest>=8",
+    "ruff",
+    "twine",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["conceptledger*"]
+
+[tool.setuptools.package-data]
+conceptledger = ["py.typed", "skills/conceptledger/SKILL.md"]
+
+[tool.setuptools_scm]
+write_to = "conceptledger/_version.py"
+fallback_version = "0.0.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-config"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
