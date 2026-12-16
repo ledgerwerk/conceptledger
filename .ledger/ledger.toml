@@ -27,3 +27,9 @@ storage = "cache"
 [ledgers.planledger.mounts.data]
 storage = "external"
 root = "../ledger"
+
+[ledgers.releaseledger.mounts.data]
+storage = "project"
+
+[ledgers.releaseledger.mounts.indexes]
+storage = "cache"
