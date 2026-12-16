@@ -136,6 +136,18 @@ def status(
 ) -> None:
     """Show the active/latest concept and its lifecycle state."""
     paths = load_paths(Path.cwd())
+    if (
+        selector is None
+        and not list_concepts(paths)
+        and (json_output or ctx.obj.get("json_output"))
+    ):
+        empty_payload = {
+            "state": "empty",
+            "active_concept": None,
+            "next_actions": ["Create a concept with `conceptledger new`."],
+        }
+        typer.echo(json.dumps(empty_payload, indent=2, sort_keys=True))
+        return
     payload = build_context(paths, selector)
     if json_output or ctx.obj.get("json_output"):
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
@@ -185,15 +197,16 @@ def view(
     ctx: typer.Context,
     selector: Annotated[str | None, typer.Argument()] = None,
     full: Annotated[bool, typer.Option("--full", help="Show complete artifact contents.")] = False,
+    details: Annotated[bool, typer.Option("--details", help="Show diagnostic metadata.")] = False,
     json_output: Annotated[bool, typer.Option("--json", help="Emit the dossier as JSON.")] = False,
 ) -> None:
-    """Render a human-facing concept dossier."""
+    """Render a human-facing concept view."""
     paths = load_paths(Path.cwd())
     dossier = build_dossier(paths, selector)
     if json_output or ctx.obj.get("json_output"):
         typer.echo(json.dumps(dossier, indent=2, sort_keys=True))
         return
-    render_dossier(dossier, full=full, console=console)
+    render_dossier(dossier, full=full, details=details, console=console)
 
 
 @app.command()

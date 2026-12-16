@@ -16,6 +16,26 @@ from conceptledger.store import (
 )
 
 
+def _prompt_status(concept_dir: Path) -> dict[str, bool | str | None]:
+    draft_path = concept_dir / "prompt.draft.md"
+    approved_path = concept_dir / "prompt.md"
+    has_draft = draft_path.is_file()
+    has_approved = approved_path.is_file()
+    if has_approved:
+        if not has_draft:
+            return {"status": "approved", "draft_matches_approved": None}
+        matches = draft_path.read_text(encoding="utf-8") == approved_path.read_text(
+            encoding="utf-8"
+        )
+        return {
+            "status": "approved" if matches else "draft-changed-after-approval",
+            "draft_matches_approved": matches,
+        }
+    if has_draft:
+        return {"status": "draft", "draft_matches_approved": None}
+    return {"status": "none", "draft_matches_approved": None}
+
+
 def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
     concept_id = select_concept(paths, selector)
     concept_dir = paths.concept_dir(concept_id)
@@ -28,6 +48,7 @@ def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
         "source_revision": git_revision(paths.project_root),
         "concept_id": concept_id,
         "state": concept_state(concept_dir),
+        "prompt_status": _prompt_status(concept_dir),
         "concept_dir": str(concept_dir),
         "captures": [str(path) for path in list_captures(paths, concept_id)],
         "artifacts": artifacts,

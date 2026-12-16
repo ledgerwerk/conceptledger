@@ -3,14 +3,30 @@ from __future__ import annotations
 from pathlib import Path
 
 _REVIEW_HEADINGS = {"open questions", "unresolved questions", "open points", "unresolved"}
+_REVIEW_SUMMARY_HEADINGS = {
+    "assessment",
+    "executive verdict",
+    "preferred direction",
+    "conclusion",
+    "summary",
+}
 
 
 def extract_excerpts(concept_dir: Path) -> dict[str, str | None]:
+    review_path = concept_dir / "review.md"
+    idea = _idea_excerpt(concept_dir / "idea.md")
+    draft_title = _title_excerpt(concept_dir / "prompt.draft.md")
+    prompt_title = _title_excerpt(concept_dir / "prompt.md")
     return {
-        "idea": _idea_excerpt(concept_dir / "idea.md"),
-        "review": _review_excerpt(concept_dir / "review.md"),
-        "prompt-draft": _title_excerpt(concept_dir / "prompt.draft.md"),
-        "prompt": _title_excerpt(concept_dir / "prompt.md"),
+        "idea": idea,
+        "review": _review_excerpt(review_path),
+        "prompt-draft": draft_title,
+        "prompt": prompt_title,
+        "idea_summary": idea,
+        "review_summary": _review_summary(review_path),
+        "open_questions": _open_questions(review_path),
+        "prompt_draft_title": _semantic_title(draft_title),
+        "prompt_title": _semantic_title(prompt_title),
     }
 
 
@@ -83,8 +99,49 @@ def _review_excerpt(path: Path) -> str | None:
     return "\n".join(lines[:10]).strip() or None
 
 
+def _review_summary(path: Path) -> str | None:
+    lines = _read_lines(path)
+    if lines is None:
+        return None
+    headings = _headings(lines)
+    for index, (_, _, title) in enumerate(headings):
+        if title in _REVIEW_SUMMARY_HEADINGS:
+            section = _section(lines, headings, index)
+            if section:
+                summary = _first_paragraph(section.splitlines())
+                if summary:
+                    return summary
+    if headings:
+        start = headings[0][0] + 1
+        end = headings[1][0] if len(headings) > 1 else len(lines)
+        return _first_paragraph(lines[start:end])
+    return _first_paragraph(lines)
+
+
+def _open_questions(path: Path) -> str | None:
+    lines = _read_lines(path)
+    if lines is None:
+        return None
+    headings = _headings(lines)
+    for index, (_, _, title) in enumerate(headings):
+        if title in _REVIEW_HEADINGS:
+            section = _section(lines, headings, index)
+            if section:
+                return section
+    return None
+
+
 def _title_excerpt(path: Path) -> str | None:
     lines = _read_lines(path)
     if lines is None:
         return None
     return next((line.strip() for line in lines if line.strip()), None)
+
+
+def _semantic_title(title: str | None) -> str | None:
+    if title is None:
+        return None
+    stripped = title.strip()
+    if stripped.startswith("#"):
+        return stripped.lstrip("#").strip() or None
+    return stripped

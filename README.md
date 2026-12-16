@@ -143,7 +143,7 @@ conceptledger new [TITLE]
 conceptledger use CONCEPT
 conceptledger list
 conceptledger status [CONCEPT] [--json]
-conceptledger view [CONCEPT] [--full] [--json]
+conceptledger view [CONCEPT] [--details] [--full] [--json]
 conceptledger export [CONCEPT] [--file FILE]
 conceptledger context [CONCEPT] [--json]
 
@@ -167,7 +167,15 @@ conceptledger prompt path [--concept ID]
 
 Global `--json` precedes the command and applies to `list`, `status`, `view`, and `context`. `status` and `context` also retain their command-local `--json` aliases.
 
-`list` shows the concept inventory with active marker, state, title, and timestamps. `status` is a compact state, artifact checklist, and next-actions summary. `view` renders the active concept as a rich human-readable dossier; `view --json` emits its presentation payload. `context` remains the agent handoff payload, including captures and next actions. `export` writes a Markdown dossier to stdout or `--file`.
+These commands serve distinct purposes:
+
+- `status` checks the current concept lifecycle and artifact checklist. `status --json` returns an `empty` state with `active_concept: null` and a create action when no concepts exist.
+- `view` is the concise human presentation of the idea, conclusions, open questions, source freshness, prompt state, and next action.
+- `view --details` adds diagnostic identity, paths, revisions, timestamps, lifecycle, captures, and artifact metadata.
+- `view --full` renders the durable artifact contents as Markdown. An unchanged draft is not repeated after prompt approval.
+- `view --json` emits the complete machine presentation dossier, including artifact details and semantic excerpts. The global form is `conceptledger --json view`. Human flags are ignored when JSON output is selected.
+- `context` is the agent handoff payload with capture and artifact paths, source revision, and next actions.
+- `export` writes a portable, lossless Markdown dossier to stdout or `--file`.
 
 Concept selectors accept the full ID or a unique prefix.
 

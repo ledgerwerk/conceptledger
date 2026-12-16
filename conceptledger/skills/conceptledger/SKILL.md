@@ -25,15 +25,19 @@ Do not create an implementation plan while working in Conceptledger unless the u
 
 ## Start every Conceptledger task
 
-Run:
+Start with the machine-readable lifecycle check:
 
 ```bash
-conceptledger context
+conceptledger status --json
 ```
 
-Use the returned project root, concept ID, capture paths, artifact paths, source revision, and next actions. You are expected to inspect the current source tree directly from the project checkout.
+If `state` is `empty`, no concept exists. Ask whether to create one, or run `conceptledger new` when creation is clearly requested. If a concept exists, run:
 
-If no concept exists, ask the user whether to create one or use `conceptledger new` when creation is clearly requested.
+```bash
+conceptledger context --json
+```
+
+Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and prompt approval status.
 
 ## Temporary captures
 
@@ -85,15 +89,35 @@ conceptledger review set --file /tmp/conceptledger-review.md
 ```
 
 The review should contain only durable conclusions, not a chat transcript. Include:
+Use this canonical durable structure, leaving a section empty when it has no content:
 
-- assessment of the original idea,
-- relevant source observations,
-- alternatives considered,
-- decisions or preferred direction,
-- constraints,
-- unresolved questions,
-- important source files/symbols where useful.
+```markdown
+# Review: <concept>
 
+## Assessment
+Short source-aware conclusion.
+
+## Decisions
+- confirmed: decisions explicitly agreed by the user.
+
+## Constraints
+- Constraints that downstream planning must preserve.
+
+## Open questions
+- Questions that genuinely remain unresolved.
+
+## Source evidence
+- Important files, symbols, revisions, or observations.
+```
+
+Mark decision certainty explicitly:
+
+- `confirmed`: the user explicitly agreed to the decision.
+- `provisional`: an agent recommendation or tentative direction, not a settled decision.
+- `implementation-discretion`: an implementation choice delegated within stated constraints.
+- `human-decision-required`: a product or scope choice that needs the user's decision.
+
+Do not promote an agent recommendation to `confirmed` without explicit user agreement. Preserve unresolved choices as `human-decision-required` so downstream planning can ask about them.
 Conceptledger records the current source Git revision when the review is stored.
 
 ## Build the downstream prompt

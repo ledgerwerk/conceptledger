@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from rich.console import Console
-from rich.table import Table
+from rich.markdown import Markdown
 from rich.text import Text
 
 _LIFECYCLE = ("captured", "idea", "reviewed", "prompt-draft", "approved")
@@ -12,67 +13,184 @@ _STATE_ORDER = {state: index for index, state in enumerate(_LIFECYCLE)}
 
 
 def render_dossier(
-    dossier: dict[str, Any], *, full: bool = False, console: Console | None = None
+    dossier: dict[str, Any],
+    *,
+    full: bool = False,
+    details: bool = False,
+    console: Console | None = None,
 ) -> None:
     console = console or Console()
-    title = dossier["title"] or dossier["id"]
-    console.print(Text(str(title), style="bold"))
+    render_header(dossier, console)
+    render_summary(dossier, console)
+    render_review(dossier, console)
+    render_drift(dossier, console)
+    render_planning_state(dossier, console)
+    if details:
+        render_details(dossier, console)
+    if full:
+        render_full_artifacts(dossier, console)
+    render_next_action(dossier, console)
 
-    metadata = Table.grid(padding=(0, 1))
+
+def render_header(dossier: dict[str, Any], console: Console) -> None:
+    title = dossier.get("title") or dossier.get("id") or "Concept"
+    console.print(
+        Text(str(title), style="bold"), Text(str(dossier.get("state", "unknown")), style="cyan")
+    )
+    console.rule(style="dim")
+
+
+def render_summary(dossier: dict[str, Any], console: Console) -> None:
+    summary = dossier["excerpts"].get("idea_summary") or dossier["excerpts"].get("idea")
+    if summary:
+        console.print(Text("Idea", style="bold"))
+        console.print(Markdown(summary))
+
+
+def render_review(dossier: dict[str, Any], console: Console) -> None:
+    excerpts = dossier["excerpts"]
+    summary = excerpts.get("review_summary")
+    if summary:
+        console.print(Text("Review", style="bold"))
+        console.print(Markdown(summary))
+    questions = excerpts.get("open_questions")
+    if questions:
+        console.print(Text("Open questions", style="bold"))
+        console.print(Markdown(questions))
+
+
+def render_drift(dossier: dict[str, Any], console: Console) -> None:
+    if not dossier.get("artifacts", {}).get("review", {}).get("path"):
+        return
+    messages = {
+        "ok": ("✓ Source review is current", "bold green"),
+        "stale": ("! Source changed since review", "bold red"),
+        "unknown": ("? Source revision unavailable", "bold yellow"),
+    }
+    message, style = messages.get(
+        dossier["drift"]["status"], ("? Source revision unavailable", "bold yellow")
+    )
+    console.print(Text("Source review", style="bold"))
+    console.print(Text(message, style=style))
+
+
+def render_planning_state(dossier: dict[str, Any], console: Console) -> None:
+    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
+    if prompt_status == "none":
+        return
+    console.print(Text("Planning", style="bold"))
+    if prompt_status == "draft":
+        console.print("Prompt draft awaiting approval")
+    elif prompt_status == "approved":
+        title = dossier["excerpts"].get("prompt_title")
+        console.print(f"✓ Approved: {title}" if title else "✓ Prompt approved")
+    elif prompt_status == "draft-changed-after-approval":
+        console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
+
+
+def render_next_action(dossier: dict[str, Any], console: Console) -> None:
+    actions = dossier.get("next_actions", [])
+    if actions:
+        console.print(Text("Next", style="bold"))
+        console.print(f"→ {actions[0]}")
+
+
+def render_details(dossier: dict[str, Any], console: Console) -> None:
+    console.print(Text("Details", style="bold"))
     for label, key in (
         ("ID", "id"),
-        ("State", "state"),
         ("Created", "created_at"),
         ("Updated", "updated_at"),
-        ("Project", "project_root"),
+        ("Project root", "project_root"),
+        ("Concept directory", "concept_dir"),
     ):
-        metadata.add_row(Text(label, style="bold"), Text(str(dossier.get(key) or "unknown")))
-    console.print(Text("Metadata", style="bold"))
-    console.print(metadata)
-
-    console.print(Text("Lifecycle", style="bold"))
-    current = _STATE_ORDER[dossier["state"]]
-    for index, state in enumerate(_LIFECYCLE):
-        marker = "[x]" if index <= current else "[ ]"
-        console.print(Text(f"{marker} {state}"))
+        value = dossier.get(key)
+        if key in {"created_at", "updated_at"}:
+            value = _format_timestamp(value)
+        console.print(f"{label}: {value or 'unknown'}")
 
     drift = dossier["drift"]
-    drift_style = {"stale": "bold red", "ok": "bold green", "unknown": "bold yellow"}[
-        drift["status"]
-    ]
-    console.print(Text(f"Drift: {drift['status']}", style=drift_style))
+    console.print(f"Review source revision: {_short_revision(drift.get('review_source_revision'))}")
+    console.print(f"Current HEAD: {_short_revision(drift.get('current_head'))}")
+    current = _STATE_ORDER.get(dossier.get("state"), -1)
+    lifecycle = " · ".join(
+        f"{'[x]' if index <= current else '[ ]'} {state}" for index, state in enumerate(_LIFECYCLE)
+    )
+    console.print(f"Lifecycle: {lifecycle}")
 
     console.print(Text("Captures", style="bold"))
-    if dossier["captures"]:
-        for path in dossier["captures"]:
-            console.print(Text(f"- {path}"))
+    captures = dossier.get("captures", [])
+    if captures:
+        for path in captures:
+            console.print(f"- {path}")
     else:
-        console.print(Text("None"))
+        console.print("None")
 
     console.print(Text("Artifacts", style="bold"))
-    artifacts = Table("Artifact", "Path", "Size", "Modified")
+    concept_dir = Path(dossier["concept_dir"])
     for name, artifact in dossier["artifacts"].items():
-        artifacts.add_row(
-            Text(name),
-            Text(artifact["path"] or "missing"),
-            Text(str(artifact["size"]) if artifact["size"] is not None else "-"),
-            Text(artifact["mtime"] or "-"),
-        )
-    console.print(artifacts)
+        path = artifact.get("path")
+        relative_path = _relative_artifact_path(path, concept_dir) if path else "missing"
+        console.print(f"{name}: {relative_path}")
+        console.print(f"  Size: {_format_size(artifact.get('size'))}")
+        console.print(f"  Modified: {_format_timestamp(artifact.get('mtime'))}")
 
-    if full:
-        console.print(Text("Full artifact contents", style="bold"))
-        for name, artifact in dossier["artifacts"].items():
-            path = artifact["path"]
-            if path is not None:
-                console.print(Text(name, style="bold"))
-                console.print(Text(Path(path).read_text(encoding="utf-8"), end=""))
-    else:
-        console.print(Text("Excerpts", style="bold"))
-        for name, excerpt in dossier["excerpts"].items():
-            console.print(Text(name, style="bold"))
-            console.print(Text(excerpt if excerpt is not None else "No excerpt available"))
 
-    console.print(Text("Next actions", style="bold"))
-    for action in dossier["next_actions"]:
-        console.print(Text(f"- {action}"))
+def render_full_artifacts(dossier: dict[str, Any], console: Console) -> None:
+    artifacts = dossier["artifacts"]
+    for name in ("idea", "review"):
+        path = artifacts[name].get("path")
+        if path:
+            render_markdown_artifact(name.title(), path, console)
+
+    approved_path = artifacts["prompt"].get("path")
+    draft_path = artifacts["prompt-draft"].get("path")
+    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
+    if approved_path:
+        render_markdown_artifact("Approved prompt", approved_path, console)
+    if draft_path and prompt_status != "approved":
+        if prompt_status == "draft-changed-after-approval":
+            console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
+            render_markdown_artifact("Changed prompt draft", draft_path, console)
+        else:
+            render_markdown_artifact("Prompt draft", draft_path, console)
+
+
+def render_markdown_artifact(title: str, path: str, console: Console) -> None:
+    console.print(Text(title, style="bold"))
+    console.print(Markdown(Path(path).read_text(encoding="utf-8")))
+
+
+def _short_revision(revision: str | None) -> str:
+    return revision[:12] if revision else "unknown"
+
+
+def _format_timestamp(value: str | None) -> str:
+    if not value:
+        return "-"
+    try:
+        timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    return timestamp.strftime("%Y-%m-%d %H:%M:%S %Z").strip()
+
+
+def _format_size(size: int | None) -> str:
+    if size is None:
+        return "-"
+    if size < 1024:
+        return f"{size} B"
+    value = float(size)
+    for unit in ("KiB", "MiB", "GiB"):
+        value /= 1024
+        if value < 1024 or unit == "GiB":
+            return f"{value:.1f} {unit}"
+    return f"{value:.1f} GiB"
+
+
+def _relative_artifact_path(path: str, concept_dir: Path) -> str:
+    artifact_path = Path(path)
+    try:
+        return str(artifact_path.relative_to(concept_dir))
+    except ValueError:
+        return artifact_path.name

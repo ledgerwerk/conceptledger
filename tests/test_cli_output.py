@@ -101,8 +101,27 @@ def test_global_and_per_command_json_flags_are_compatible(tmp_path: Path, monkey
         "source_revision",
         "concept_id",
         "state",
+        "prompt_status",
         "concept_dir",
         "captures",
         "artifacts",
         "next_actions",
     }
+
+
+def test_status_json_guides_first_use_when_no_concepts_exist(tmp_path: Path, monkeypatch) -> None:
+    paths = _paths(tmp_path)
+    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
+    runner = CliRunner()
+
+    global_json = runner.invoke(cli.app, ["--json", "status"])
+    local_json = runner.invoke(cli.app, ["status", "--json"])
+
+    assert global_json.exit_code == local_json.exit_code == 0
+    expected = {
+        "state": "empty",
+        "active_concept": None,
+        "next_actions": ["Create a concept with `conceptledger new`."],
+    }
+    assert json.loads(global_json.output) == expected
+    assert json.loads(local_json.output) == expected
