@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+_ARTIFACT_TITLES = {
+    "idea": "Idea",
+    "review": "Review",
+    "prompt-draft": "Prompt Draft",
+    "prompt": "Approved Prompt",
+}
+
+
+def export_dossier(dossier: dict[str, Any]) -> str:
+    title = dossier["title"] or dossier["id"]
+    sections = [
+        (
+            f"# {title}\n\n## Metadata\n\n"
+            f"- ID: `{dossier['id']}`\n"
+            f"- State: {dossier['state']}\n"
+            f"- Created: {dossier['created_at'] or 'unknown'}\n"
+            f"- Updated: {dossier['updated_at'] or 'unknown'}"
+        )
+    ]
+    for name, section_title in _ARTIFACT_TITLES.items():
+        path = dossier["artifacts"][name]["path"]
+        if path is not None:
+            content = Path(path).read_text(encoding="utf-8").rstrip()
+            sections.append(f"## {section_title}\n\n{content}")
+    return "\n\n".join(sections).rstrip() + "\n"

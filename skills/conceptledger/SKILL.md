@@ -26,12 +26,16 @@ Do not create an implementation plan while working in Conceptledger unless the u
 ## Start every Conceptledger task
 
 Run:
+Run:
 
 ```bash
 conceptledger context
+conceptledger view --json
 ```
 
-Use the returned project root, concept ID, capture paths, artifact paths, source revision, and next actions. You are expected to inspect the current source tree directly from the project checkout.
+Use `context` as the agent handoff payload: it provides the project root, concept ID, capture and artifact paths, source revision, and next actions. `view --json` is the concept presentation payload for agents; it adds metadata, artifact details, drift, and excerpts while `context` retains its existing handoff contract. The equivalent global form is `conceptledger --json view`.
+
+You are expected to inspect the current source tree directly from the project checkout.
 
 If no concept exists, ask the user whether to create one or use `conceptledger new` when creation is clearly requested.
 

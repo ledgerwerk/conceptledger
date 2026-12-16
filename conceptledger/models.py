@@ -33,3 +33,4 @@ class ConceptSummary:
     created_at: str | None
     state: str
     path: Path
+    updated_at: str | None = None

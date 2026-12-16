@@ -1,11 +1,19 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from conceptledger.captures import list_captures
+from conceptledger.excerpts import extract_excerpts
 from conceptledger.models import Paths
-from conceptledger.store import artifact_path, concept_state, git_revision, select_concept
+from conceptledger.store import (
+    artifact_path,
+    concept_meta,
+    concept_state,
+    git_revision,
+    select_concept,
+)
 
 
 def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
@@ -24,6 +32,46 @@ def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
         "captures": [str(path) for path in list_captures(paths, concept_id)],
         "artifacts": artifacts,
         "next_actions": _next_actions(concept_dir),
+    }
+
+
+def build_dossier(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+    context = build_context(paths, selector)
+    concept_id = context["concept_id"]
+    concept_dir = paths.concept_dir(concept_id)
+    meta = concept_meta(paths, concept_id)
+    current_head = git_revision(paths.project_root)
+    review_revision = meta.get("review_source_revision")
+    if review_revision is None or current_head is None:
+        drift_status = "unknown"
+    elif review_revision == current_head:
+        drift_status = "ok"
+    else:
+        drift_status = "stale"
+
+    artifacts: dict[str, dict[str, Any]] = {}
+    for name in ("idea", "review", "prompt-draft", "prompt"):
+        path = artifact_path(paths, concept_id, name)
+        if path.is_file():
+            stat = path.stat()
+            mtime = datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
+            artifacts[name] = {"path": str(path), "size": stat.st_size, "mtime": mtime}
+        else:
+            artifacts[name] = {"path": None, "size": None, "mtime": None}
+
+    return {
+        **context,
+        "id": concept_id,
+        "title": meta.get("title"),
+        "created_at": meta.get("created_at"),
+        "updated_at": meta.get("updated_at"),
+        "artifacts": artifacts,
+        "drift": {
+            "review_source_revision": review_revision,
+            "current_head": current_head,
+            "status": drift_status,
+        },
+        "excerpts": extract_excerpts(concept_dir),
     }
 
 

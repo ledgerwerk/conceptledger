@@ -22,6 +22,11 @@ def _read_meta(path: Path) -> dict[str, Any]:
     return {str(k): v for k, v in doc.items()}
 
 
+def concept_meta(paths: Paths, concept_id: str) -> dict[str, Any]:
+    cid = resolve_concept(paths, concept_id)
+    return _read_meta(_meta_path(paths, cid))
+
+
 def _write_meta(path: Path, values: dict[str, Any]) -> None:
     doc = table()
     for key in (
@@ -77,6 +82,7 @@ def list_concepts(paths: Paths) -> list[ConceptSummary]:
                 created_at=str(meta.get("created_at")) if meta.get("created_at") else None,
                 state=concept_state(entry),
                 path=entry,
+                updated_at=str(meta.get("updated_at")) if meta.get("updated_at") else None,
             )
         )
     items.sort(key=lambda item: (item.created_at or "", item.concept_id), reverse=True)
@@ -109,7 +115,7 @@ def select_concept(paths: Paths, selector: str | None) -> str:
         return active
     items = list_concepts(paths)
     if not items:
-        raise ConceptNotFoundError("no concepts exist; run `conceptledger new`")
+        raise ConceptNotFoundError("no concepts exist; run 'conceptledger new'")
     return items[0].concept_id
 
 

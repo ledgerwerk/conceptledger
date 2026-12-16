@@ -137,11 +137,14 @@ Pi has the source tree as its working context. The skill tells it to use `concep
 ## Core CLI
 
 ```text
+conceptledger [--json] COMMAND
 conceptledger init [--external-root ../ledger]
 conceptledger new [TITLE]
 conceptledger use CONCEPT
 conceptledger list
 conceptledger status [CONCEPT] [--json]
+conceptledger view [CONCEPT] [--full] [--json]
+conceptledger export [CONCEPT] [--file FILE]
 conceptledger context [CONCEPT] [--json]
 
 conceptledger capture add IMAGE... [--concept ID]
@@ -161,6 +164,10 @@ conceptledger prompt approve [--concept ID]
 conceptledger prompt show [--concept ID]
 conceptledger prompt path [--concept ID]
 ```
+
+Global `--json` precedes the command and applies to `list`, `status`, `view`, and `context`. `status` and `context` also retain their command-local `--json` aliases.
+
+`list` shows the concept inventory with active marker, state, title, and timestamps. `status` is a compact state, artifact checklist, and next-actions summary. `view` renders the active concept as a rich human-readable dossier; `view --json` emits its presentation payload. `context` remains the agent handoff payload, including captures and next actions. `export` writes a Markdown dossier to stdout or `--file`.
 
 Concept selectors accept the full ID or a unique prefix.
 

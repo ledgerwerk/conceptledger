@@ -10,9 +10,11 @@ from rich.table import Table
 
 from conceptledger import __version__
 from conceptledger.captures import add_capture, camera_capture, clear_captures, list_captures
-from conceptledger.context import build_context
+from conceptledger.context import build_context, build_dossier
 from conceptledger.errors import ConceptledgerError
+from conceptledger.export import export_dossier
 from conceptledger.project import DEFAULT_EXTERNAL_ROOT, init_project, load_paths
+from conceptledger.render import render_dossier
 from conceptledger.store import (
     approve_prompt,
     artifact_path,
@@ -46,12 +48,18 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def main_callback(
+    ctx: typer.Context,
     version: Annotated[
         bool,
         typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
     ] = False,
+    json_output: Annotated[
+        bool, typer.Option("--json", help="Emit machine-readable JSON for read commands.")
+    ] = False,
 ) -> None:
     del version
+    ctx.ensure_object(dict)
+    ctx.obj["json_output"] = json_output
 
 
 @app.command()
@@ -86,20 +94,41 @@ def use_command(selector: str) -> None:
 
 
 @app.command("list")
-def list_command() -> None:
+def list_command(ctx: typer.Context) -> None:
     """List durable concepts for this project."""
     paths = load_paths(Path.cwd())
     active = get_active(paths)
-    table = Table("Active", "ID", "State", "Title")
-    for item in list_concepts(paths):
+    items = list_concepts(paths)
+    if ctx.obj.get("json_output"):
+        payload = [
+            {
+                "active": item.concept_id == active,
+                "created_at": item.created_at,
+                "id": item.concept_id,
+                "state": item.state,
+                "title": item.title,
+                "updated_at": item.updated_at,
+            }
+            for item in items
+        ]
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+        return
+    table = Table("Active", "ID", "State", "Title", "Created", "Updated")
+    for item in items:
         table.add_row(
-            "*" if item.concept_id == active else "", item.concept_id, item.state, item.title or ""
+            "*" if item.concept_id == active else "",
+            item.concept_id,
+            item.state,
+            item.title or "",
+            item.created_at or "",
+            item.updated_at or "",
         )
     console.print(table)
 
 
 @app.command()
 def status(
+    ctx: typer.Context,
     selector: Annotated[str | None, typer.Argument()] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Emit machine-readable JSON.")
@@ -108,20 +137,21 @@ def status(
     """Show the active/latest concept and its lifecycle state."""
     paths = load_paths(Path.cwd())
     payload = build_context(paths, selector)
-    if json_output:
+    if json_output or ctx.obj.get("json_output"):
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
         return
-    console.print(f"Project: {payload['project_root']}")
-    console.print(f"Concept: {payload['concept_id']}")
     console.print(f"State: {payload['state']}")
-    console.print(f"Source revision: {payload['source_revision'] or '-'}")
-    console.print(f"Temporary captures: {len(payload['captures'])}")
+    console.print("Artifacts:")
+    for name, path in payload["artifacts"].items():
+        console.print(f"- {name}: {'present' if path else 'missing'}")
+    console.print("Next actions:")
     for action in payload["next_actions"]:
         console.print(f"- {action}")
 
 
 @app.command()
 def context(
+    ctx: typer.Context,
     selector: Annotated[str | None, typer.Argument()] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Emit machine-readable JSON.")
@@ -130,7 +160,7 @@ def context(
     """Emit agent-oriented context, including local capture paths."""
     paths = load_paths(Path.cwd())
     payload = build_context(paths, selector)
-    if json_output:
+    if json_output or ctx.obj.get("json_output"):
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
         return
     typer.echo(f"# Conceptledger context\n\nProject root: {payload['project_root']}")
@@ -148,6 +178,38 @@ def context(
     typer.echo("\n## Next actions")
     for action in payload["next_actions"]:
         typer.echo(f"- {action}")
+
+
+@app.command()
+def view(
+    ctx: typer.Context,
+    selector: Annotated[str | None, typer.Argument()] = None,
+    full: Annotated[bool, typer.Option("--full", help="Show complete artifact contents.")] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Emit the dossier as JSON.")] = False,
+) -> None:
+    """Render a human-facing concept dossier."""
+    paths = load_paths(Path.cwd())
+    dossier = build_dossier(paths, selector)
+    if json_output or ctx.obj.get("json_output"):
+        typer.echo(json.dumps(dossier, indent=2, sort_keys=True))
+        return
+    render_dossier(dossier, full=full, console=console)
+
+
+@app.command()
+def export(
+    selector: Annotated[str | None, typer.Argument()] = None,
+    file: Annotated[
+        Path | None, typer.Option("--file", help="Write the dossier to a file.")
+    ] = None,
+) -> None:
+    """Export a concept dossier as Markdown."""
+    paths = load_paths(Path.cwd())
+    markdown = export_dossier(build_dossier(paths, selector))
+    if file is None:
+        typer.echo(markdown, nl=False)
+    else:
+        file.write_text(markdown, encoding="utf-8")
 
 
 @capture_app.command("add")
@@ -287,7 +349,7 @@ def prompt_approve(
     draft = artifact_path(paths, concept_id, "prompt-draft")
     if not draft.is_file():
         raise ConceptledgerError("prompt.draft.md does not exist")
-    console.print(draft.read_text(encoding="utf-8"))
+    typer.echo(draft.read_text(encoding="utf-8"), nl=False)
     if not yes:
         typer.confirm("Approve this prompt?", abort=True)
     console.print(approve_prompt(paths, concept_id))
@@ -297,5 +359,5 @@ def run() -> None:
     try:
         app()
     except ConceptledgerError as exc:
-        console.print(f"[red]error:[/red] {exc}", style=None)
-        raise typer.Exit(code=1) from exc
+        typer.echo(f"error: {exc}", err=True)
+        raise SystemExit(1) from None
