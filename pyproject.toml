@@ -44,6 +44,7 @@ Issues = "https://github.com/ledgerwerk/conceptledger/issues"
 
 [project.optional-dependencies]
 dev = [
+    "contractledger>=0.1.1,<0.2",
     "mypy",
     "pytest>=8",
     "ruff",
