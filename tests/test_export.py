@@ -8,7 +8,7 @@ from conceptledger import cli
 from conceptledger.context import build_dossier
 from conceptledger.export import export_dossier
 from conceptledger.models import Paths
-from conceptledger.store import approve_prompt, new_concept, write_artifact
+from conceptledger.store import approve_concept, new_concept, write_artifact
 
 
 def _paths(tmp_path: Path) -> Paths:
@@ -24,20 +24,24 @@ def test_export_contains_full_existing_artifacts_in_lifecycle_order(tmp_path: Pa
     concept_id = new_concept(paths, title="Export test")
     write_artifact(paths, concept_id, "idea", "# Idea\n\nFull idea content.\n")
     write_artifact(paths, concept_id, "review", "# Review\n\nFull review content.\n")
-    write_artifact(paths, concept_id, "prompt-draft", "# Prompt\n\nFull prompt content.\n")
-    approve_prompt(paths, concept_id)
+    write_artifact(paths, concept_id, "concept-draft", "# Concept\n\nFull concept content.\n")
+    approve_concept(paths, concept_id)
 
     markdown = export_dossier(build_dossier(paths))
 
     assert markdown.startswith("# Export test\n\n## Metadata")
-    headings = ["## Idea", "## Review", "## Prompt Draft", "## Approved Prompt"]
+    headings = ["## Idea", "## Review", "## Concept Draft", "## Approved Concept"]
     assert [markdown.index(heading) for heading in headings] == sorted(
         markdown.index(heading) for heading in headings
     )
     assert "Full idea content." in markdown
     assert "Full review content." in markdown
-    assert "Full prompt content." in markdown
+    assert "Full concept content." in markdown
     assert "Drift" not in markdown
+    assert "Ready for planning: yes" in markdown
+    assert "Blockers: none" in markdown
+    assert "Warnings: source-revision-unknown" in markdown
+    assert str(paths.concept_dir(concept_id)) not in markdown
     assert "Next actions" not in markdown
     assert "next_actions" not in markdown
 
@@ -52,8 +56,10 @@ def test_export_omits_missing_artifact_sections(tmp_path: Path) -> None:
     assert "## Idea" in markdown
     assert "Only artifact." in markdown
     assert "## Review" not in markdown
-    assert "## Prompt Draft" not in markdown
-    assert "## Approved Prompt" not in markdown
+    assert "## Concept Draft" not in markdown
+    assert "Ready for planning: no" in markdown
+    assert "Blockers: review-missing" in markdown
+    assert "## Approved Concept" not in markdown
 
 
 def test_export_cli_writes_markdown_to_stdout_or_file(tmp_path: Path, monkeypatch) -> None:

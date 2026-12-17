@@ -6,8 +6,8 @@ from typing import Any
 _ARTIFACT_TITLES = {
     "idea": "Idea",
     "review": "Review",
-    "prompt-draft": "Prompt Draft",
-    "prompt": "Approved Prompt",
+    "concept-draft": "Concept Draft",
+    "concept": "Approved Concept",
 }
 
 
@@ -19,7 +19,10 @@ def export_dossier(dossier: dict[str, Any]) -> str:
             f"- ID: `{dossier['id']}`\n"
             f"- State: {dossier['state']}\n"
             f"- Created: {dossier['created_at'] or 'unknown'}\n"
-            f"- Updated: {dossier['updated_at'] or 'unknown'}"
+            f"- Updated: {dossier['updated_at'] or 'unknown'}\n"
+            f"- Ready for planning: {'yes' if dossier.get('ready_for_planning') else 'no'}\n"
+            f"- Blockers: {', '.join(dossier.get('blockers', [])) or 'none'}\n"
+            f"- Warnings: {', '.join(dossier.get('warnings', [])) or 'none'}"
         )
     ]
     for name, section_title in _ARTIFACT_TITLES.items():

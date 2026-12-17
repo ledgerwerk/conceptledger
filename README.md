@@ -1,225 +1,95 @@
 # conceptledger
 
-`conceptledger` is a small Ledgerwerk-style CLI for the phase **before Planledger**.
-It helps you turn rough software ideas—including photographed handwritten notes and diagrams—into source-aware reviewed prompts without storing the photos in Git.
-
-Conceptledger itself does not call an LLM. Start your coding harness (for example Pi) from the source checkout and let its Conceptledger skill drive the CLI while the harness inspects the actual project code.
-
-## Product boundary
+Conceptledger is the pre-planning ledger in the Ledgerwerk workflow. Use it when you have a rough idea, note, image, or drawing but are not ready to create an implementation plan.
 
 ```text
-paper / rough idea
-       |
-       v
- temporary capture       (Ledgercore cache; never Git)
-       |
-       v
-     idea.md              normalized text + ASCII diagrams
-       |
-       v
- source-aware discussion (Pi/coding agent in the source checkout)
-       |
-       v
-    review.md             durable conclusions, source revision recorded
-       |
-       v
- prompt.draft.md
-       |
-       v
-    prompt.md             explicit human approval
-       |
-       v
-    Planledger
+rough input
+  -> conceptledger
+  -> reviewed concept
+  -> planledger
+  -> plan
+  -> taskledger
+  -> tasks
 ```
 
-Conceptledger does **not** own implementation plans, chat transcripts, source code, LLM/provider configuration, or durable image archives.
+A coding agent uses Conceptledger while inspecting the real source checkout. Conceptledger itself does not call an LLM, implement the resulting plan, or own tasks.
 
-## Storage model
+## Install
 
-The MVP uses Ledgercore schema 3 with two mounts:
-
-```toml
-[ledgers.conceptledger.mounts.data]
-storage = "external"
-root = "../ledger"
-
-[ledgers.conceptledger.mounts.work]
-storage = "cache"
-```
-
-`conceptledger init` registers this in the source project's `.ledger/ledger.toml` and creates `.ledger/conceptledger/config.toml`.
-
-With these sibling directories:
-
-```text
-~/src/
-├── myproj1/        # source Git repository
-└── ledger/         # your private Git repository
-```
-
-Ledgercore resolves durable Conceptledger data below the private repository as:
-
-```text
-../ledger/conceptledger/<project-uuid>/data/
-└── concepts/
-    └── concept-<uuid7>/
-        ├── meta.toml
-        ├── idea.md
-        ├── review.md
-        ├── prompt.draft.md
-        └── prompt.md
-```
-
-Temporary images and active-checkout state live in Ledgercore's checkout-local cache mount, not in either Git repository.
-
-## Install for development
+Conceptledger requires Python 3.10 or newer. Install the public package with:
 
 ```bash
-git init
+python -m pip install conceptledger
+conceptledger --version
+```
+
+For development, clone the repository and install its development dependencies:
+
+```bash
 python -m pip install -e ".[dev]"
 ```
 
-The project intentionally has **no `src/` layer**. Versions are derived from Git tags using `setuptools_scm`.
+## Five-minute workflow
 
-## Initial setup
-
-Create or clone your private sibling ledger repository first:
+Run these commands from the source project checkout:
 
 ```bash
-cd ~/src
-git clone <your-private-ledger-remote> ledger
-# or: mkdir ledger && git -C ledger init
-```
-
-Then from a source project:
-
-```bash
-cd ~/src/myproj1
 conceptledger init
+conceptledger new "Improve the service boundary"
+conceptledger status --json
 ```
 
-This does not initialize or push Git repositories for you.
-
-## Phone / Termux flow
-
-Create a concept and take a photo using Termux:API:
+A coding agent can then normalize the idea, inspect relevant source and tests, discuss tradeoffs, and record durable conclusions. Conceptledger stores the artifacts supplied by the agent; it does not generate them by calling a model.
 
 ```bash
-cd ~/src/myproj1
-conceptledger new "Refactor service boundary"
-conceptledger capture camera
-```
-
-Or import an existing camera image:
-
-```bash
-conceptledger capture add ~/storage/dcim/Camera/IMG_1234.jpg
-```
-
-Inspect what an agent will see:
-
-```bash
-conceptledger context
-```
-
-Then start Pi from the **source project**:
-
-```bash
-pi
-```
-
-Example user instruction:
-
-> Load the Conceptledger skill and review the new concept. Read my drawing, convert the diagram to ASCII, inspect the current source code, and discuss whether this would be a good refactoring.
-
-Pi has the source tree as its working context. The skill tells it to use `conceptledger context`, inspect temporary captures when vision is available, write the normalized idea, examine the source code, and later distill the discussion.
-
-## Core CLI
-
-```text
-conceptledger [--json] COMMAND
-conceptledger init [--external-root ../ledger]
-conceptledger new [TITLE]
-conceptledger use CONCEPT
-conceptledger list
-conceptledger status [CONCEPT] [--json]
-conceptledger view [CONCEPT] [--details] [--full] [--json]
-conceptledger export [CONCEPT] [--file FILE]
-conceptledger context [CONCEPT] [--json]
-
-conceptledger capture add IMAGE... [--concept ID]
-conceptledger capture camera [--concept ID] [--camera N]
-conceptledger capture list [--concept ID]
-conceptledger capture clear [--concept ID]
-
-conceptledger idea set --file FILE [--concept ID]
-conceptledger idea show [--concept ID]
-
-conceptledger review set --file FILE [--concept ID]
-conceptledger review show [--concept ID]
-
-conceptledger prompt set --file FILE [--concept ID]
-conceptledger prompt show --draft [--concept ID]
-conceptledger prompt approve [--concept ID]
-conceptledger prompt show [--concept ID]
-conceptledger prompt path [--concept ID]
-```
-
-Global `--json` precedes the command and applies to `list`, `status`, `view`, and `context`. `status` and `context` also retain their command-local `--json` aliases.
-
-These commands serve distinct purposes:
-
-- `status` checks the current concept lifecycle and artifact checklist. `status --json` returns an `empty` state with `active_concept: null` and a create action when no concepts exist.
-- `view` is the concise human presentation of the idea, conclusions, open questions, source freshness, prompt state, and next action.
-- `view --details` adds diagnostic identity, paths, revisions, timestamps, lifecycle, captures, and artifact metadata.
-- `view --full` renders the durable artifact contents as Markdown. An unchanged draft is not repeated after prompt approval.
-- `view --json` emits the complete machine presentation dossier, including artifact details and semantic excerpts. The global form is `conceptledger --json view`. Human flags are ignored when JSON output is selected.
-- `context` is the agent handoff payload with capture and artifact paths, source revision, and next actions.
-- `export` writes a portable, lossless Markdown dossier to stdout or `--file`.
-
-Concept selectors accept the full ID or a unique prefix.
-
-## Why captures are cache data
-
-The paper remains the original source. A photo exists only to get the idea into the model. Once `idea.md` contains a reviewed transcription and ASCII representation of the diagram, the image can be deleted:
-
-```bash
-conceptledger capture clear
-```
-
-Because captures use Ledgercore's checkout-scoped cache mount, they are not synchronized to your PC. The durable `idea.md`, `review.md`, and prompt are synchronized by your private ledger Git repository.
-
-## Source revision
-
-When an agent stores a review with:
-
-```bash
+conceptledger idea set --file /tmp/idea.md
 conceptledger review set --file /tmp/review.md
+conceptledger concept set --file /tmp/concept.md
+conceptledger concept show --draft
 ```
 
-Conceptledger records the current source repository `git rev-parse HEAD` in `meta.toml`. This makes later reviews traceable to the code state the agent inspected.
-
-## Pi skill
-
-The repository contains:
-
-```text
-skills/conceptledger/SKILL.md
-```
-
-Make that skill available to your Pi installation using your normal skill installation/symlink workflow. Conceptledger does not require Pi and contains no Pi API integration.
-
-## Private ledger Git
-
-Conceptledger deliberately does not run `git pull`, `commit`, or `push`. Your external store can contain data from several Ledgercore projects and can be synchronized normally:
+Approval is a separate, human-owned action. Only approve after explicit authorization, then verify readiness before handing the artifact to Planledger:
 
 ```bash
-git -C ../ledger status
-git -C ../ledger add .
-git -C ../ledger commit -m "Update concepts"
-git -C ../ledger push
+conceptledger concept approve
+conceptledger status --json
+conceptledger concept path
 ```
+
+A concept is ready only when `ready_for_planning` is true. When it is false, inspect `blockers` and follow `next_actions`. An `approved` stage alone does not guarantee readiness.
+
+## Images and diagrams
+
+Use `conceptledger capture add IMAGE` to store a local image for the agent to inspect. On Termux with Termux:API, `conceptledger capture camera` can capture from the device camera. The agent should transcribe the image faithfully, represent diagrams as ASCII, and ask about ambiguities. Keep captures until the user verifies the normalized `idea.md`, then clear them with `conceptledger capture clear`.
+
+## Discover the agent skill
+
+The packaged workflow can be printed or located without inspecting `site-packages` manually:
+
+```bash
+conceptledger skill show
+conceptledger skill path
+```
+
+Conceptledger does not require Pi and contains no Pi API integration.
+
+## Documentation
+
+- [Getting started](docs/getting-started.md)
+- [Concept lifecycle and readiness](docs/concepts.md)
+- [Workflow](docs/workflow.md)
+- [CLI reference](docs/cli.md)
+- [Coding agents](docs/agents.md)
+- [Storage](docs/storage.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Release guide](docs/release.md)
+
+Build the Sphinx documentation with `python -m sphinx -W -b html docs docs/_build/html`.
+
+## Storage at a glance
+
+By default, Conceptledger stores durable data in the sibling `../ledger` repository through Ledgercore's external data mount. Checkout-local work state and temporary captures use Ledgercore's cache mount. Conceptledger never automatically commits or pushes either the source repository or ledger data. See the [storage guide](docs/storage.md) for details.
 
 ## License
 
-Apache License 2.0. See `LICENSE`.
+Apache License 2.0. See [LICENSE](LICENSE).

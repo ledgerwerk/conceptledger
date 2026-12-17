@@ -5,13 +5,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from ledgercore import (
-    initialize_config_binding,
-    initialize_external_store,
-    initialize_storage_binding,
     load_ledger_project,
     resolve_ledger_layout,
-    validate_external_store,
-    validate_storage_binding,
     write_ledger_manifest,
 )
 from ledgercore.config import LedgerProjectLocator
@@ -21,7 +16,16 @@ from ledgercore.manifest import (
     LedgerRegistration,
     MountDefinition,
 )
+from ledgercore.storage_binding import (
+    initialize_config_binding,
+    initialize_external_store,
+    initialize_storage_binding,
+    validate_external_store,
+    validate_storage_binding,
+)
 from ledgercore.tomlio import read_ledger_manifest
+from tomlkit import parse
+from tomlkit.exceptions import TOMLKitError
 
 from conceptledger.errors import ConceptledgerError, NotInitializedError
 from conceptledger.models import Paths
@@ -85,6 +89,19 @@ def _validate_existing_registration(
         raise ConceptledgerError("conceptledger work mount must use cache storage")
 
 
+def _validate_concept_config(path: Path) -> None:
+    try:
+        config = parse(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, TOMLKitError) as exc:
+        raise ConceptledgerError(f"invalid Conceptledger config at {path}: {exc}") from exc
+    for key in ("schema_version", "concept_schema_version"):
+        version = config.get(key)
+        if not isinstance(version, int) or isinstance(version, bool) or version != 1:
+            raise ConceptledgerError(
+                f"unsupported {key} {version!r} in Conceptledger config at {path}"
+            )
+
+
 def init_project(project_root: Path, *, external_root: str = DEFAULT_EXTERNAL_ROOT) -> Paths:
     root = project_root.resolve(strict=False)
     manifest_path = root / ".ledger" / "ledger.toml"
@@ -119,6 +136,7 @@ def init_project(project_root: Path, *, external_root: str = DEFAULT_EXTERNAL_RO
     if not config_path.exists():
         config_path.write_text(CONFIG_TEXT, encoding="utf-8")
 
+    _validate_concept_config(config_path)
     try:
         loaded = load_ledger_project(root)
         layout = resolve_ledger_layout(
@@ -143,9 +161,11 @@ def init_project(project_root: Path, *, external_root: str = DEFAULT_EXTERNAL_RO
     except LedgerCoreError as exc:
         raise ConceptledgerError(str(exc)) from exc
 
+    config_path = layout.tool_config_path or config_path
+    _validate_concept_config(config_path)
     return Paths(
         project_root=root,
-        config_path=layout.tool_config_path or config_path,
+        config_path=config_path,
         data_root=data_mount.path,
         work_root=work_mount.path,
     )
@@ -176,10 +196,13 @@ def load_paths(start: Path, *, initialize_work: bool = False) -> Paths:
             initialize_storage_binding(layout.mounts["work"], require_empty=False)
     except LedgerCoreError as exc:
         raise ConceptledgerError(str(exc)) from exc
+    config_path = (
+        layout.tool_config_path or layout.project_root / ".ledger" / TOOL_NAME / "config.toml"
+    )
+    _validate_concept_config(config_path)
     return Paths(
         project_root=layout.project_root,
-        config_path=layout.tool_config_path
-        or layout.project_root / ".ledger" / TOOL_NAME / "config.toml",
+        config_path=config_path,
         data_root=layout.mounts["data"].path,
         work_root=layout.mounts["work"].path,
     )

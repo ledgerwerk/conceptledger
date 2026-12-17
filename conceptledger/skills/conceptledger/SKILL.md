@@ -1,6 +1,6 @@
 ---
 name: conceptledger
-description: Refine rough software ideas against the current source tree and turn them into reviewed prompts before Planledger.
+description: Refine rough software ideas against the current source tree and turn them into reviewed concepts before Planledger.
 ---
 
 # Conceptledger
@@ -17,7 +17,7 @@ Conceptledger comes before Planledger:
 rough idea / paper / diagram
         -> source-aware discussion
         -> distilled review
-        -> reviewed prompt
+        -> reviewed concept
         -> Planledger
 ```
 
@@ -31,13 +31,15 @@ Start with the machine-readable lifecycle check:
 conceptledger status --json
 ```
 
-If `state` is `empty`, no concept exists. Ask whether to create one, or run `conceptledger new` when creation is clearly requested. If a concept exists, run:
+`status --json` is authoritative for readiness. Inspect `ready_for_planning`, `blockers`, `warnings`, and `next_actions`; do not infer readiness from `state` alone. If readiness is false, follow `next_actions` and address the listed blockers. If `state` is `empty`, ask whether to create a concept, or run `conceptledger new` when creation is clearly requested.
+
+When a concept exists, inspect its current context:
 
 ```bash
 conceptledger context --json
 ```
 
-Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and prompt approval status.
+Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and concept approval status.
 
 ## Temporary captures
 
@@ -95,18 +97,23 @@ Use this canonical durable structure, leaving a section empty when it has no con
 # Review: <concept>
 
 ## Assessment
+
 Short source-aware conclusion.
 
 ## Decisions
+
 - confirmed: decisions explicitly agreed by the user.
 
 ## Constraints
+
 - Constraints that downstream planning must preserve.
 
 ## Open questions
+
 - Questions that genuinely remain unresolved.
 
 ## Source evidence
+
 - Important files, symbols, revisions, or observations.
 ```
 
@@ -120,26 +127,26 @@ Mark decision certainty explicitly:
 Do not promote an agent recommendation to `confirmed` without explicit user agreement. Preserve unresolved choices as `human-decision-required` so downstream planning can ask about them.
 Conceptledger records the current source Git revision when the review is stored.
 
-## Build the downstream prompt
+## Build the planning handoff
 
-Only when the user wants to move toward planning, create a self-contained prompt suitable for Planledger or another planning agent.
+Only when the user wants to move toward planning, create a self-contained concept handoff for Planledger or another planning agent.
 
-The prompt should communicate the desired outcome, relevant source context, agreed direction, constraints, unresolved questions that should remain explicit, and what the downstream agent is expected to produce. It should not include irrelevant discussion history.
+Include the desired outcome, relevant source context, agreed direction, constraints, unresolved questions that should remain explicit, and the expected downstream output. Exclude irrelevant discussion history.
 
-Write it as a draft:
-
-```bash
-conceptledger prompt set --file /tmp/conceptledger-prompt.md
-conceptledger prompt show --draft
-```
-
-The user owns approval. Do not run `conceptledger prompt approve` unless the user explicitly asks you to approve/finalize the reviewed draft. The approved path can be obtained with:
+Store it as a draft:
 
 ```bash
-conceptledger prompt path
+conceptledger concept set --file /tmp/conceptledger-concept.md
+conceptledger concept show --draft
 ```
 
-That path can then be used as the request input for Planledger.
+The user owns approval. Do not run `conceptledger concept approve` unless the user explicitly asks you to approve/finalize the reviewed draft. The approved artifact path is:
+
+```bash
+conceptledger concept path
+```
+
+After explicit approval, check `conceptledger status --json`. Hand off the approved path only when `ready_for_planning` is true. If it is false, inspect `blockers` and follow `next_actions` instead.
 
 ## Mutation rule
 

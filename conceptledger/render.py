@@ -8,7 +8,7 @@ from rich.console import Console
 from rich.markdown import Markdown
 from rich.text import Text
 
-_LIFECYCLE = ("captured", "idea", "reviewed", "prompt-draft", "approved")
+_LIFECYCLE = ("captured", "idea", "reviewed", "concept-draft", "approved")
 _STATE_ORDER = {state: index for index, state in enumerate(_LIFECYCLE)}
 
 
@@ -24,6 +24,7 @@ def render_dossier(
     render_summary(dossier, console)
     render_review(dossier, console)
     render_drift(dossier, console)
+    render_readiness(dossier, console)
     render_planning_state(dossier, console)
     if details:
         render_details(dossier, console)
@@ -74,18 +75,27 @@ def render_drift(dossier: dict[str, Any], console: Console) -> None:
     console.print(Text(message, style=style))
 
 
+def render_readiness(dossier: dict[str, Any], console: Console) -> None:
+    console.print(Text("Readiness", style="bold"))
+    ready = "yes" if dossier.get("ready_for_planning") else "no"
+    console.print(f"Ready for planning: {ready}")
+    for label, key in (("Blockers", "blockers"), ("Warnings", "warnings")):
+        values = dossier.get(key, [])
+        console.print(f"{label}: {', '.join(values) if values else 'none'}")
+
+
 def render_planning_state(dossier: dict[str, Any], console: Console) -> None:
-    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
-    if prompt_status == "none":
+    concept_status = dossier.get("concept_status", {}).get("status", "none")
+    if concept_status == "none":
         return
     console.print(Text("Planning", style="bold"))
-    if prompt_status == "draft":
-        console.print("Prompt draft awaiting approval")
-    elif prompt_status == "approved":
-        title = dossier["excerpts"].get("prompt_title")
-        console.print(f"✓ Approved: {title}" if title else "✓ Prompt approved")
-    elif prompt_status == "draft-changed-after-approval":
-        console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
+    if concept_status == "draft":
+        console.print("Concept draft awaiting approval")
+    elif concept_status == "approved":
+        title = dossier["excerpts"].get("concept_title")
+        console.print(f"✓ Approved: {title}" if title else "✓ Concept approved")
+    elif concept_status == "draft-changed-after-approval":
+        console.print(Text("! Draft differs from approved concept", style="bold yellow"))
 
 
 def render_next_action(dossier: dict[str, Any], console: Console) -> None:
@@ -112,7 +122,7 @@ def render_details(dossier: dict[str, Any], console: Console) -> None:
     drift = dossier["drift"]
     console.print(f"Review source revision: {_short_revision(drift.get('review_source_revision'))}")
     console.print(f"Current HEAD: {_short_revision(drift.get('current_head'))}")
-    current = _STATE_ORDER.get(dossier.get("state"), -1)
+    current = _STATE_ORDER.get(str(dossier.get("state", "")), -1)
     lifecycle = " · ".join(
         f"{'[x]' if index <= current else '[ ]'} {state}" for index, state in enumerate(_LIFECYCLE)
     )
@@ -143,17 +153,17 @@ def render_full_artifacts(dossier: dict[str, Any], console: Console) -> None:
         if path:
             render_markdown_artifact(name.title(), path, console)
 
-    approved_path = artifacts["prompt"].get("path")
-    draft_path = artifacts["prompt-draft"].get("path")
-    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
+    approved_path = artifacts["concept"].get("path")
+    draft_path = artifacts["concept-draft"].get("path")
+    concept_status = dossier.get("concept_status", {}).get("status", "none")
     if approved_path:
-        render_markdown_artifact("Approved prompt", approved_path, console)
-    if draft_path and prompt_status != "approved":
-        if prompt_status == "draft-changed-after-approval":
-            console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
-            render_markdown_artifact("Changed prompt draft", draft_path, console)
+        render_markdown_artifact("Approved concept", approved_path, console)
+    if draft_path and concept_status != "approved":
+        if concept_status == "draft-changed-after-approval":
+            console.print(Text("! Draft differs from approved concept", style="bold yellow"))
+            render_markdown_artifact("Changed concept draft", draft_path, console)
         else:
-            render_markdown_artifact("Prompt draft", draft_path, console)
+            render_markdown_artifact("Concept draft", draft_path, console)
 
 
 def render_markdown_artifact(title: str, path: str, console: Console) -> None:

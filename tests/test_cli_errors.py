@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -44,7 +45,7 @@ def test_list_renders_an_empty_inventory(tmp_path: Path, monkeypatch) -> None:
     assert "Traceback" not in result.stderr
 
 
-@pytest.mark.parametrize("command", ["status", "view", "context"])
+@pytest.mark.parametrize("command", ["view", "context"])
 def test_empty_concept_errors_are_single_line_without_tracebacks(
     tmp_path: Path, monkeypatch, command: str
 ) -> None:
@@ -58,14 +59,64 @@ def test_empty_concept_errors_are_single_line_without_tracebacks(
     assert "Traceback" not in result.stderr
 
 
-def test_prompt_approve_echo_preserves_bracketed_text(tmp_path: Path, monkeypatch) -> None:
+def test_empty_status_is_helpful_without_concepts(tmp_path: Path, monkeypatch) -> None:
+    project = _project(tmp_path, monkeypatch)
+
+    result = _run_cli(project, "status")
+
+    assert result.returncode == 0
+    assert result.stdout == "No concepts exist. Create one with `conceptledger new`.\n"
+    assert result.stderr == ""
+
+
+def test_concept_approve_echo_preserves_bracketed_text(tmp_path: Path, monkeypatch) -> None:
     project = _project(tmp_path, monkeypatch)
     paths = load_paths(project, initialize_work=True)
-    concept_id = new_concept(paths, title="Prompt echo")
-    write_artifact(paths, concept_id, "prompt-draft", "Keep [selector] literally.\n")
+    concept_id = new_concept(paths, title="Concept echo")
+    write_artifact(paths, concept_id, "idea", "Keep the idea current.\n")
+    write_artifact(
+        paths, concept_id, "review", "Review the current source.\n", record_revision=True
+    )
+    write_artifact(paths, concept_id, "concept-draft", "Keep [selector] literally.\n")
 
-    result = _run_cli(project, "prompt", "approve", "--yes")
+    result = _run_cli(project, "concept", "approve", "--yes")
 
     assert result.returncode == 0
     assert "Keep [selector] literally.\n" in result.stdout
     assert "Keep literally." not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("args", "filename"),
+    [
+        (("concept", "path", "--draft"), "concept.draft.md"),
+        (("concept", "path"), "concept.md"),
+    ],
+)
+def test_concept_path_rejects_missing_artifacts(
+    tmp_path: Path, monkeypatch, args: tuple[str, ...], filename: str
+) -> None:
+    project = _project(tmp_path, monkeypatch)
+    paths = load_paths(project, initialize_work=True)
+    new_concept(paths)
+
+    result = _run_cli(project, *args)
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr == f"error: {filename} does not exist\n"
+
+
+def test_json_errors_are_structured(tmp_path: Path, monkeypatch) -> None:
+    project = _project(tmp_path, monkeypatch)
+    result = _run_cli(project, "--json", "context", "missing-concept")
+
+    assert result.returncode == 1
+    assert result.stderr == ""
+    assert json.loads(result.stdout) == {
+        "schema_version": 1,
+        "error": {
+            "code": "concept-not-found",
+            "message": "concept not found: missing-concept",
+        },
+    }

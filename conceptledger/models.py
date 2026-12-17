@@ -34,3 +34,16 @@ class ConceptSummary:
     state: str
     path: Path
     updated_at: str | None = None
+
+
+@dataclass(frozen=True)
+class ConceptAssessment:
+    stage: str
+    ready_for_planning: bool
+    blockers: tuple[str, ...]
+    warnings: tuple[str, ...]
+    idea_current: bool
+    review_current: bool
+    handoff_current: bool
+    approval_current: bool
+    source_status: str

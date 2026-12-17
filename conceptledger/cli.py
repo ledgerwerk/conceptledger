@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import sys
+from importlib.resources import files
 from pathlib import Path
 from typing import Annotated
 
@@ -10,13 +12,17 @@ from rich.table import Table
 
 from conceptledger import __version__
 from conceptledger.captures import add_capture, camera_capture, clear_captures, list_captures
-from conceptledger.context import build_context, build_dossier
-from conceptledger.errors import ConceptledgerError
+from conceptledger.context import assess_concept, build_context, build_dossier
+from conceptledger.errors import (
+    ConceptledgerError,
+    ConceptNotFoundError,
+    NotInitializedError,
+)
 from conceptledger.export import export_dossier
 from conceptledger.project import DEFAULT_EXTERNAL_ROOT, init_project, load_paths
 from conceptledger.render import render_dossier
 from conceptledger.store import (
-    approve_prompt,
+    approve_concept,
     artifact_path,
     get_active,
     list_concepts,
@@ -32,11 +38,13 @@ app = typer.Typer(
 capture_app = typer.Typer(no_args_is_help=True, help="Manage checkout-local image captures.")
 idea_app = typer.Typer(no_args_is_help=True, help="Manage the normalized idea artifact.")
 review_app = typer.Typer(no_args_is_help=True, help="Manage source-aware review conclusions.")
-prompt_app = typer.Typer(no_args_is_help=True, help="Manage the downstream planning prompt.")
+concept_app = typer.Typer(no_args_is_help=True, help="Manage the Planledger handoff concept.")
+skill_app = typer.Typer(no_args_is_help=True, help="Show the installed Conceptledger agent skill.")
 app.add_typer(capture_app, name="capture")
 app.add_typer(idea_app, name="idea")
 app.add_typer(review_app, name="review")
-app.add_typer(prompt_app, name="prompt")
+app.add_typer(concept_app, name="concept")
+app.add_typer(skill_app, name="skill")
 console = Console()
 
 
@@ -99,18 +107,26 @@ def list_command(ctx: typer.Context) -> None:
     paths = load_paths(Path.cwd())
     active = get_active(paths)
     items = list_concepts(paths)
+    assessments = {item.concept_id: assess_concept(paths, item.concept_id) for item in items}
     if ctx.obj.get("json_output"):
-        payload = [
-            {
-                "active": item.concept_id == active,
-                "created_at": item.created_at,
-                "id": item.concept_id,
-                "state": item.state,
-                "title": item.title,
-                "updated_at": item.updated_at,
-            }
-            for item in items
-        ]
+        payload = {
+            "schema_version": 1,
+            "concepts": [
+                {
+                    "active": item.concept_id == active,
+                    "blockers": list(assessments[item.concept_id].blockers),
+                    "created_at": item.created_at,
+                    "id": item.concept_id,
+                    "ready_for_planning": assessments[item.concept_id].ready_for_planning,
+                    "stage": assessments[item.concept_id].stage,
+                    "state": assessments[item.concept_id].stage,
+                    "title": item.title,
+                    "updated_at": item.updated_at,
+                    "warnings": list(assessments[item.concept_id].warnings),
+                }
+                for item in items
+            ],
+        }
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
         return
     table = Table("Active", "ID", "State", "Title", "Created", "Updated")
@@ -118,7 +134,7 @@ def list_command(ctx: typer.Context) -> None:
         table.add_row(
             "*" if item.concept_id == active else "",
             item.concept_id,
-            item.state,
+            assessments[item.concept_id].stage,
             item.title or "",
             item.created_at or "",
             item.updated_at or "",
@@ -136,20 +152,25 @@ def status(
 ) -> None:
     """Show the active/latest concept and its lifecycle state."""
     paths = load_paths(Path.cwd())
-    if (
-        selector is None
-        and not list_concepts(paths)
-        and (json_output or ctx.obj.get("json_output"))
-    ):
-        empty_payload = {
-            "state": "empty",
-            "active_concept": None,
-            "next_actions": ["Create a concept with `conceptledger new`."],
-        }
-        typer.echo(json.dumps(empty_payload, indent=2, sort_keys=True))
+    json_enabled = json_output or ctx.obj.get("json_output")
+    if selector is None and not list_concepts(paths):
+        if json_enabled:
+            empty_payload = {
+                "schema_version": 1,
+                "state": "empty",
+                "stage": "empty",
+                "active_concept": None,
+                "ready_for_planning": False,
+                "blockers": ["concept-missing"],
+                "warnings": [],
+                "next_actions": ["Create a concept with `conceptledger new`."],
+            }
+            typer.echo(json.dumps(empty_payload, indent=2, sort_keys=True))
+        else:
+            console.print("No concepts exist. Create one with `conceptledger new`.")
         return
     payload = build_context(paths, selector)
-    if json_output or ctx.obj.get("json_output"):
+    if json_enabled:
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
         return
     console.print(f"State: {payload['state']}")
@@ -315,62 +336,93 @@ def review_show(concept: Annotated[str | None, typer.Option("--concept", "-c")] 
     _artifact_show("review", concept)
 
 
-@prompt_app.command("set")
-def prompt_set(
+@concept_app.command("set")
+def concept_set(
     file: Annotated[Path, typer.Option("--file", exists=True, dir_okay=False, readable=True)],
     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
 ) -> None:
-    """Write prompt.draft.md; approval is a separate human-visible step."""
-    _artifact_set("prompt-draft", file, concept)
+    """Write concept.draft.md; approval is a separate human-visible step."""
+    _artifact_set("concept-draft", file, concept)
 
 
-@prompt_app.command("show")
-def prompt_show(
+@concept_app.command("show")
+def concept_show(
     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
     draft: Annotated[
-        bool, typer.Option("--draft", help="Show the draft instead of approved prompt.")
+        bool, typer.Option("--draft", help="Show the draft instead of approved concept.")
     ] = False,
 ) -> None:
-    _artifact_show("prompt-draft" if draft else "prompt", concept)
+    _artifact_show("concept-draft" if draft else "concept", concept)
 
 
-@prompt_app.command("path")
-def prompt_path(
+@concept_app.command("path")
+def concept_path(
     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
     draft: Annotated[bool, typer.Option("--draft")] = False,
 ) -> None:
     paths = load_paths(Path.cwd())
     concept_id = select_concept(paths, concept)
-    path = artifact_path(paths, concept_id, "prompt-draft" if draft else "prompt")
+    path = artifact_path(paths, concept_id, "concept-draft" if draft else "concept")
+    if not path.is_file():
+        raise ConceptledgerError(f"{path.name} does not exist")
     typer.echo(str(path))
 
 
-@prompt_app.command("approve")
-def prompt_approve(
+@concept_app.command("approve")
+def concept_approve(
     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
     yes: Annotated[
         bool,
         typer.Option(
             "--yes",
             "-y",
-            help="Approve without prompting; use only after explicit user authorization.",
+            help="Approve without confirmation; use only after explicit user authorization.",
         ),
     ] = False,
 ) -> None:
     paths = load_paths(Path.cwd())
     concept_id = select_concept(paths, concept)
-    draft = artifact_path(paths, concept_id, "prompt-draft")
+    draft = artifact_path(paths, concept_id, "concept-draft")
     if not draft.is_file():
-        raise ConceptledgerError("prompt.draft.md does not exist")
+        raise ConceptledgerError("concept.draft.md does not exist")
     typer.echo(draft.read_text(encoding="utf-8"), nl=False)
     if not yes:
-        typer.confirm("Approve this prompt?", abort=True)
-    console.print(approve_prompt(paths, concept_id))
+        typer.confirm("Approve this concept?", abort=True)
+    console.print(approve_concept(paths, concept_id))
+
+
+@skill_app.command("show")
+def skill_show() -> None:
+    """Print the packaged Conceptledger agent skill."""
+    skill = files("conceptledger") / "skills" / "conceptledger" / "SKILL.md"
+    typer.echo(skill.read_text(encoding="utf-8"), nl=False)
+
+
+@skill_app.command("path")
+def skill_path() -> None:
+    """Print the installed path of the packaged agent skill."""
+    skill = files("conceptledger") / "skills" / "conceptledger" / "SKILL.md"
+    typer.echo(str(skill))
+
+
+def _error_code(error: ConceptledgerError) -> str:
+    if isinstance(error, NotInitializedError):
+        return "not-initialized"
+    if isinstance(error, ConceptNotFoundError):
+        return "concept-not-found"
+    return "conceptledger-error"
 
 
 def run() -> None:
     try:
         app()
     except ConceptledgerError as exc:
-        typer.echo(f"error: {exc}", err=True)
+        if "--json" in sys.argv[1:]:
+            payload = {
+                "schema_version": 1,
+                "error": {"code": _error_code(exc), "message": str(exc)},
+            }
+            typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+        else:
+            typer.echo(f"error: {exc}", err=True)
         raise SystemExit(1) from None
