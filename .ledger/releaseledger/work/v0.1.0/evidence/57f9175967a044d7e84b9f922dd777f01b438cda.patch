@@ -1,0 +1,1095 @@
+ .ledger/conceptledger/.ledger-project.toml |   6 ++
+ .ledger/conceptledger/config.toml          |   2 +
+ .ledger/ledger.toml                        |  11 +++
+ .ledger/planledger/.ledger-project.toml    |   6 ++
+ .ledger/planledger/config.toml             |  14 ++++
+ README.md                                  |   7 ++
+ conceptledger/cli.py                       |  90 ++++++++++++++++++++----
+ conceptledger/context.py                   |  50 ++++++++++++-
+ conceptledger/excerpts.py                  |  90 ++++++++++++++++++++++++
+ conceptledger/export.py                    |  30 ++++++++
+ conceptledger/models.py                    |   1 +
+ conceptledger/render.py                    |  78 +++++++++++++++++++++
+ conceptledger/store.py                     |   8 ++-
+ skills/conceptledger/SKILL.md              |   6 +-
+ tests/test_cli_errors.py                   |  71 +++++++++++++++++++
+ tests/test_cli_output.py                   | 108 +++++++++++++++++++++++++++++
+ tests/test_excerpts.py                     |  84 ++++++++++++++++++++++
+ tests/test_export.py                       |  73 +++++++++++++++++++
+ tests/test_view.py                         |  80 +++++++++++++++++++++
+ 19 files changed, 798 insertions(+), 17 deletions(-)
+
+diff --git a/.ledger/conceptledger/.ledger-project.toml b/.ledger/conceptledger/.ledger-project.toml
+new file mode 100644
+index 0000000..e0171d4
+--- /dev/null
++++ b/.ledger/conceptledger/.ledger-project.toml
+@@ -0,0 +1,6 @@
++schema_version = 1
++layout_version = 3
++project_uuid = "f6ba3d38-6a02-45c7-b1bb-cc51d4d23661"
++tool = "conceptledger"
++mount = "config"
++storage = "project"
+diff --git a/.ledger/conceptledger/config.toml b/.ledger/conceptledger/config.toml
+new file mode 100644
+index 0000000..2aca35d
+--- /dev/null
++++ b/.ledger/conceptledger/config.toml
+@@ -0,0 +1,2 @@
++schema_version = 1
++concept_schema_version = 1
+diff --git a/.ledger/ledger.toml b/.ledger/ledger.toml
+index 1e885a5..3ab742d 100644
+--- a/.ledger/ledger.toml
++++ b/.ledger/ledger.toml
+@@ -16,3 +16,14 @@ storage = "user-data"
+
+ [ledgers.taskledger.mounts.indexes]
+ storage = "cache"
++
++[ledgers.conceptledger.mounts.data]
++storage = "external"
++root = "../ledger"
++
++[ledgers.conceptledger.mounts.work]
++storage = "cache"
++
++[ledgers.planledger.mounts.data]
++storage = "external"
++root = "../ledger"
+diff --git a/.ledger/planledger/.ledger-project.toml b/.ledger/planledger/.ledger-project.toml
+new file mode 100644
+index 0000000..d0d5733
+--- /dev/null
++++ b/.ledger/planledger/.ledger-project.toml
+@@ -0,0 +1,6 @@
++schema_version = 1
++layout_version = 3
++project_uuid = "f6ba3d38-6a02-45c7-b1bb-cc51d4d23661"
++tool = "planledger"
++mount = "config"
++storage = "project"
+diff --git a/.ledger/planledger/config.toml b/.ledger/planledger/config.toml
+new file mode 100644
+index 0000000..182bd9e
+--- /dev/null
++++ b/.ledger/planledger/config.toml
+@@ -0,0 +1,14 @@
++config_version = 1
++
++[ledger]
++code = "pl"
++name = "planledger"
++
++[prompt_profiles.planning_workshop]
++enabled = true
++activation = "always"
++question_policy = "ask_one_at_a_time"
++codebase_first = true
++include_recommended_answer = true
++max_required_questions = 10
++required_question_topics = ["scope", "tests", "rollback", "risks"]
+diff --git a/README.md b/README.md
+index b217ec9..8f4e06f 100644
+--- a/README.md
++++ b/README.md
+@@ -137,11 +137,14 @@ Pi has the source tree as its working context. The skill tells it to use `concep
+ ## Core CLI
+
+ ```text
++conceptledger [--json] COMMAND
+ conceptledger init [--external-root ../ledger]
+ conceptledger new [TITLE]
+ conceptledger use CONCEPT
+ conceptledger list
+ conceptledger status [CONCEPT] [--json]
++conceptledger view [CONCEPT] [--full] [--json]
++conceptledger export [CONCEPT] [--file FILE]
+ conceptledger context [CONCEPT] [--json]
+
+ conceptledger capture add IMAGE... [--concept ID]
+@@ -162,6 +165,10 @@ conceptledger prompt show [--concept ID]
+ conceptledger prompt path [--concept ID]
+ ```
+
++Global `--json` precedes the command and applies to `list`, `status`, `view`, and `context`. `status` and `context` also retain their command-local `--json` aliases.
++
++`list` shows the concept inventory with active marker, state, title, and timestamps. `status` is a compact state, artifact checklist, and next-actions summary. `view` renders the active concept as a rich human-readable dossier; `view --json` emits its presentation payload. `context` remains the agent handoff payload, including captures and next actions. `export` writes a Markdown dossier to stdout or `--file`.
++
+ Concept selectors accept the full ID or a unique prefix.
+
+ ## Why captures are cache data
+diff --git a/conceptledger/cli.py b/conceptledger/cli.py
+index 5b73508..6592d73 100644
+--- a/conceptledger/cli.py
++++ b/conceptledger/cli.py
+@@ -10,9 +10,11 @@ from rich.table import Table
+
+ from conceptledger import __version__
+ from conceptledger.captures import add_capture, camera_capture, clear_captures, list_captures
+-from conceptledger.context import build_context
++from conceptledger.context import build_context, build_dossier
+ from conceptledger.errors import ConceptledgerError
++from conceptledger.export import export_dossier
+ from conceptledger.project import DEFAULT_EXTERNAL_ROOT, init_project, load_paths
++from conceptledger.render import render_dossier
+ from conceptledger.store import (
+     approve_prompt,
+     artifact_path,
+@@ -46,12 +48,18 @@ def _version_callback(value: bool) -> None:
+
+ @app.callback()
+ def main_callback(
++    ctx: typer.Context,
+     version: Annotated[
+         bool,
+         typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
+     ] = False,
++    json_output: Annotated[
++        bool, typer.Option("--json", help="Emit machine-readable JSON for read commands.")
++    ] = False,
+ ) -> None:
+     del version
++    ctx.ensure_object(dict)
++    ctx.obj["json_output"] = json_output
+
+
+ @app.command()
+@@ -86,20 +94,41 @@ def use_command(selector: str) -> None:
+
+
+ @app.command("list")
+-def list_command() -> None:
++def list_command(ctx: typer.Context) -> None:
+     """List durable concepts for this project."""
+     paths = load_paths(Path.cwd())
+     active = get_active(paths)
+-    table = Table("Active", "ID", "State", "Title")
+-    for item in list_concepts(paths):
++    items = list_concepts(paths)
++    if ctx.obj.get("json_output"):
++        payload = [
++            {
++                "active": item.concept_id == active,
++                "created_at": item.created_at,
++                "id": item.concept_id,
++                "state": item.state,
++                "title": item.title,
++                "updated_at": item.updated_at,
++            }
++            for item in items
++        ]
++        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
++        return
++    table = Table("Active", "ID", "State", "Title", "Created", "Updated")
++    for item in items:
+         table.add_row(
+-            "*" if item.concept_id == active else "", item.concept_id, item.state, item.title or ""
++            "*" if item.concept_id == active else "",
++            item.concept_id,
++            item.state,
++            item.title or "",
++            item.created_at or "",
++            item.updated_at or "",
+         )
+     console.print(table)
+
+
+ @app.command()
+ def status(
++    ctx: typer.Context,
+     selector: Annotated[str | None, typer.Argument()] = None,
+     json_output: Annotated[
+         bool, typer.Option("--json", help="Emit machine-readable JSON.")
+@@ -108,20 +137,21 @@ def status(
+     """Show the active/latest concept and its lifecycle state."""
+     paths = load_paths(Path.cwd())
+     payload = build_context(paths, selector)
+-    if json_output:
++    if json_output or ctx.obj.get("json_output"):
+         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+         return
+-    console.print(f"Project: {payload['project_root']}")
+-    console.print(f"Concept: {payload['concept_id']}")
+     console.print(f"State: {payload['state']}")
+-    console.print(f"Source revision: {payload['source_revision'] or '-'}")
+-    console.print(f"Temporary captures: {len(payload['captures'])}")
++    console.print("Artifacts:")
++    for name, path in payload["artifacts"].items():
++        console.print(f"- {name}: {'present' if path else 'missing'}")
++    console.print("Next actions:")
+     for action in payload["next_actions"]:
+         console.print(f"- {action}")
+
+
+ @app.command()
+ def context(
++    ctx: typer.Context,
+     selector: Annotated[str | None, typer.Argument()] = None,
+     json_output: Annotated[
+         bool, typer.Option("--json", help="Emit machine-readable JSON.")
+@@ -130,7 +160,7 @@ def context(
+     """Emit agent-oriented context, including local capture paths."""
+     paths = load_paths(Path.cwd())
+     payload = build_context(paths, selector)
+-    if json_output:
++    if json_output or ctx.obj.get("json_output"):
+         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+         return
+     typer.echo(f"# Conceptledger context\n\nProject root: {payload['project_root']}")
+@@ -150,6 +180,38 @@ def context(
+         typer.echo(f"- {action}")
+
+
++@app.command()
++def view(
++    ctx: typer.Context,
++    selector: Annotated[str | None, typer.Argument()] = None,
++    full: Annotated[bool, typer.Option("--full", help="Show complete artifact contents.")] = False,
++    json_output: Annotated[bool, typer.Option("--json", help="Emit the dossier as JSON.")] = False,
++) -> None:
++    """Render a human-facing concept dossier."""
++    paths = load_paths(Path.cwd())
++    dossier = build_dossier(paths, selector)
++    if json_output or ctx.obj.get("json_output"):
++        typer.echo(json.dumps(dossier, indent=2, sort_keys=True))
++        return
++    render_dossier(dossier, full=full, console=console)
++
++
++@app.command()
++def export(
++    selector: Annotated[str | None, typer.Argument()] = None,
++    file: Annotated[
++        Path | None, typer.Option("--file", help="Write the dossier to a file.")
++    ] = None,
++) -> None:
++    """Export a concept dossier as Markdown."""
++    paths = load_paths(Path.cwd())
++    markdown = export_dossier(build_dossier(paths, selector))
++    if file is None:
++        typer.echo(markdown, nl=False)
++    else:
++        file.write_text(markdown, encoding="utf-8")
++
++
+ @capture_app.command("add")
+ def capture_add(
+     images: Annotated[list[Path], typer.Argument(help="One or more image files.")],
+@@ -287,7 +349,7 @@ def prompt_approve(
+     draft = artifact_path(paths, concept_id, "prompt-draft")
+     if not draft.is_file():
+         raise ConceptledgerError("prompt.draft.md does not exist")
+-    console.print(draft.read_text(encoding="utf-8"))
++    typer.echo(draft.read_text(encoding="utf-8"), nl=False)
+     if not yes:
+         typer.confirm("Approve this prompt?", abort=True)
+     console.print(approve_prompt(paths, concept_id))
+@@ -297,5 +359,5 @@ def run() -> None:
+     try:
+         app()
+     except ConceptledgerError as exc:
+-        console.print(f"[red]error:[/red] {exc}", style=None)
+-        raise typer.Exit(code=1) from exc
++        typer.echo(f"error: {exc}", err=True)
++        raise SystemExit(1) from None
+diff --git a/conceptledger/context.py b/conceptledger/context.py
+index 1e230dd..bd2f4d8 100644
+--- a/conceptledger/context.py
++++ b/conceptledger/context.py
+@@ -1,11 +1,19 @@
+ from __future__ import annotations
+
++from datetime import datetime, timezone
+ from pathlib import Path
+ from typing import Any
+
+ from conceptledger.captures import list_captures
++from conceptledger.excerpts import extract_excerpts
+ from conceptledger.models import Paths
+-from conceptledger.store import artifact_path, concept_state, git_revision, select_concept
++from conceptledger.store import (
++    artifact_path,
++    concept_meta,
++    concept_state,
++    git_revision,
++    select_concept,
++)
+
+
+ def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+@@ -27,6 +35,46 @@ def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+     }
+
+
++def build_dossier(paths: Paths, selector: str | None = None) -> dict[str, Any]:
++    context = build_context(paths, selector)
++    concept_id = context["concept_id"]
++    concept_dir = paths.concept_dir(concept_id)
++    meta = concept_meta(paths, concept_id)
++    current_head = git_revision(paths.project_root)
++    review_revision = meta.get("review_source_revision")
++    if review_revision is None or current_head is None:
++        drift_status = "unknown"
++    elif review_revision == current_head:
++        drift_status = "ok"
++    else:
++        drift_status = "stale"
++
++    artifacts: dict[str, dict[str, Any]] = {}
++    for name in ("idea", "review", "prompt-draft", "prompt"):
++        path = artifact_path(paths, concept_id, name)
++        if path.is_file():
++            stat = path.stat()
++            mtime = datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
++            artifacts[name] = {"path": str(path), "size": stat.st_size, "mtime": mtime}
++        else:
++            artifacts[name] = {"path": None, "size": None, "mtime": None}
++
++    return {
++        **context,
++        "id": concept_id,
++        "title": meta.get("title"),
++        "created_at": meta.get("created_at"),
++        "updated_at": meta.get("updated_at"),
++        "artifacts": artifacts,
++        "drift": {
++            "review_source_revision": review_revision,
++            "current_head": current_head,
++            "status": drift_status,
++        },
++        "excerpts": extract_excerpts(concept_dir),
++    }
++
++
+ def _next_actions(concept_dir: Path) -> list[str]:
+     if not (concept_dir / "idea.md").is_file():
+         return [
+diff --git a/conceptledger/excerpts.py b/conceptledger/excerpts.py
+new file mode 100644
+index 0000000..9dc62e7
+--- /dev/null
++++ b/conceptledger/excerpts.py
+@@ -0,0 +1,90 @@
++from __future__ import annotations
++
++from pathlib import Path
++
++_REVIEW_HEADINGS = {"open questions", "unresolved questions", "open points", "unresolved"}
++
++
++def extract_excerpts(concept_dir: Path) -> dict[str, str | None]:
++    return {
++        "idea": _idea_excerpt(concept_dir / "idea.md"),
++        "review": _review_excerpt(concept_dir / "review.md"),
++        "prompt-draft": _title_excerpt(concept_dir / "prompt.draft.md"),
++        "prompt": _title_excerpt(concept_dir / "prompt.md"),
++    }
++
++
++def _read_lines(path: Path) -> list[str] | None:
++    if not path.is_file():
++        return None
++    return path.read_text(encoding="utf-8").splitlines()
++
++
++def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
++    headings = []
++    for index, line in enumerate(lines):
++        stripped = line.strip()
++        if stripped.startswith("#"):
++            level = len(stripped) - len(stripped.lstrip("#"))
++            title = stripped[level:].strip().casefold()
++            headings.append((index, level, title))
++    return headings
++
++
++def _section(lines: list[str], headings: list[tuple[int, int, str]], index: int) -> str | None:
++    start, level, _ = headings[index]
++    end = len(lines)
++    for next_start, next_level, _ in headings[index + 1 :]:
++        if next_level <= level:
++            end = next_start
++            break
++    content = "\n".join(lines[start + 1 : end]).strip()
++    return content or None
++
++
++def _first_paragraph(lines: list[str]) -> str | None:
++    paragraph: list[str] = []
++    for line in lines:
++        if not line.strip():
++            if paragraph:
++                return "\n".join(paragraph)
++            continue
++        paragraph.append(line)
++    return "\n".join(paragraph) or None
++
++
++def _idea_excerpt(path: Path) -> str | None:
++    lines = _read_lines(path)
++    if lines is None:
++        return None
++    headings = _headings(lines)
++    if headings:
++        first_heading = headings[0][0]
++        end = headings[1][0] if len(headings) > 1 else len(lines)
++        summary = _first_paragraph(lines[first_heading + 1 : end])
++        if summary:
++            return summary
++    for index, (_, _, title) in enumerate(headings):
++        if title == "problem":
++            problem = _section(lines, headings, index)
++            if problem:
++                return _first_paragraph(problem.splitlines())
++    return "\n".join(lines[:10]).strip() or None
++
++
++def _review_excerpt(path: Path) -> str | None:
++    lines = _read_lines(path)
++    if lines is None:
++        return None
++    headings = _headings(lines)
++    for index, (_, _, title) in enumerate(headings):
++        if title in _REVIEW_HEADINGS:
++            return _section(lines, headings, index)
++    return "\n".join(lines[:10]).strip() or None
++
++
++def _title_excerpt(path: Path) -> str | None:
++    lines = _read_lines(path)
++    if lines is None:
++        return None
++    return next((line.strip() for line in lines if line.strip()), None)
+diff --git a/conceptledger/export.py b/conceptledger/export.py
+new file mode 100644
+index 0000000..a55a419
+--- /dev/null
++++ b/conceptledger/export.py
+@@ -0,0 +1,30 @@
++from __future__ import annotations
++
++from pathlib import Path
++from typing import Any
++
++_ARTIFACT_TITLES = {
++    "idea": "Idea",
++    "review": "Review",
++    "prompt-draft": "Prompt Draft",
++    "prompt": "Approved Prompt",
++}
++
++
++def export_dossier(dossier: dict[str, Any]) -> str:
++    title = dossier["title"] or dossier["id"]
++    sections = [
++        (
++            f"# {title}\n\n## Metadata\n\n"
++            f"- ID: `{dossier['id']}`\n"
++            f"- State: {dossier['state']}\n"
++            f"- Created: {dossier['created_at'] or 'unknown'}\n"
++            f"- Updated: {dossier['updated_at'] or 'unknown'}"
++        )
++    ]
++    for name, section_title in _ARTIFACT_TITLES.items():
++        path = dossier["artifacts"][name]["path"]
++        if path is not None:
++            content = Path(path).read_text(encoding="utf-8").rstrip()
++            sections.append(f"## {section_title}\n\n{content}")
++    return "\n\n".join(sections).rstrip() + "\n"
+diff --git a/conceptledger/models.py b/conceptledger/models.py
+index 3c1c125..5adba03 100644
+--- a/conceptledger/models.py
++++ b/conceptledger/models.py
+@@ -33,3 +33,4 @@ class ConceptSummary:
+     created_at: str | None
+     state: str
+     path: Path
++    updated_at: str | None = None
+diff --git a/conceptledger/render.py b/conceptledger/render.py
+new file mode 100644
+index 0000000..2b6b6e8
+--- /dev/null
++++ b/conceptledger/render.py
+@@ -0,0 +1,78 @@
++from __future__ import annotations
++
++from pathlib import Path
++from typing import Any
++
++from rich.console import Console
++from rich.table import Table
++from rich.text import Text
++
++_LIFECYCLE = ("captured", "idea", "reviewed", "prompt-draft", "approved")
++_STATE_ORDER = {state: index for index, state in enumerate(_LIFECYCLE)}
++
++
++def render_dossier(
++    dossier: dict[str, Any], *, full: bool = False, console: Console | None = None
++) -> None:
++    console = console or Console()
++    title = dossier["title"] or dossier["id"]
++    console.print(Text(str(title), style="bold"))
++
++    metadata = Table.grid(padding=(0, 1))
++    for label, key in (
++        ("ID", "id"),
++        ("State", "state"),
++        ("Created", "created_at"),
++        ("Updated", "updated_at"),
++        ("Project", "project_root"),
++    ):
++        metadata.add_row(Text(label, style="bold"), Text(str(dossier.get(key) or "unknown")))
++    console.print(Text("Metadata", style="bold"))
++    console.print(metadata)
++
++    console.print(Text("Lifecycle", style="bold"))
++    current = _STATE_ORDER[dossier["state"]]
++    for index, state in enumerate(_LIFECYCLE):
++        marker = "[x]" if index <= current else "[ ]"
++        console.print(Text(f"{marker} {state}"))
++
++    drift = dossier["drift"]
++    drift_style = {"stale": "bold red", "ok": "bold green", "unknown": "bold yellow"}[
++        drift["status"]
++    ]
++    console.print(Text(f"Drift: {drift['status']}", style=drift_style))
++
++    console.print(Text("Captures", style="bold"))
++    if dossier["captures"]:
++        for path in dossier["captures"]:
++            console.print(Text(f"- {path}"))
++    else:
++        console.print(Text("None"))
++
++    console.print(Text("Artifacts", style="bold"))
++    artifacts = Table("Artifact", "Path", "Size", "Modified")
++    for name, artifact in dossier["artifacts"].items():
++        artifacts.add_row(
++            Text(name),
++            Text(artifact["path"] or "missing"),
++            Text(str(artifact["size"]) if artifact["size"] is not None else "-"),
++            Text(artifact["mtime"] or "-"),
++        )
++    console.print(artifacts)
++
++    if full:
++        console.print(Text("Full artifact contents", style="bold"))
++        for name, artifact in dossier["artifacts"].items():
++            path = artifact["path"]
++            if path is not None:
++                console.print(Text(name, style="bold"))
++                console.print(Text(Path(path).read_text(encoding="utf-8"), end=""))
++    else:
++        console.print(Text("Excerpts", style="bold"))
++        for name, excerpt in dossier["excerpts"].items():
++            console.print(Text(name, style="bold"))
++            console.print(Text(excerpt if excerpt is not None else "No excerpt available"))
++
++    console.print(Text("Next actions", style="bold"))
++    for action in dossier["next_actions"]:
++        console.print(Text(f"- {action}"))
+diff --git a/conceptledger/store.py b/conceptledger/store.py
+index 438b08f..1eae430 100644
+--- a/conceptledger/store.py
++++ b/conceptledger/store.py
+@@ -22,6 +22,11 @@ def _read_meta(path: Path) -> dict[str, Any]:
+     return {str(k): v for k, v in doc.items()}
+
+
++def concept_meta(paths: Paths, concept_id: str) -> dict[str, Any]:
++    cid = resolve_concept(paths, concept_id)
++    return _read_meta(_meta_path(paths, cid))
++
++
+ def _write_meta(path: Path, values: dict[str, Any]) -> None:
+     doc = table()
+     for key in (
+@@ -77,6 +82,7 @@ def list_concepts(paths: Paths) -> list[ConceptSummary]:
+                 created_at=str(meta.get("created_at")) if meta.get("created_at") else None,
+                 state=concept_state(entry),
+                 path=entry,
++                updated_at=str(meta.get("updated_at")) if meta.get("updated_at") else None,
+             )
+         )
+     items.sort(key=lambda item: (item.created_at or "", item.concept_id), reverse=True)
+@@ -109,7 +115,7 @@ def select_concept(paths: Paths, selector: str | None) -> str:
+         return active
+     items = list_concepts(paths)
+     if not items:
+-        raise ConceptNotFoundError("no concepts exist; run `conceptledger new`")
++        raise ConceptNotFoundError("no concepts exist; run 'conceptledger new'")
+     return items[0].concept_id
+
+
+diff --git a/skills/conceptledger/SKILL.md b/skills/conceptledger/SKILL.md
+index 03d5ae0..ad3fb93 100644
+--- a/skills/conceptledger/SKILL.md
++++ b/skills/conceptledger/SKILL.md
+@@ -25,13 +25,17 @@ Do not create an implementation plan while working in Conceptledger unless the u
+
+ ## Start every Conceptledger task
+
++Run:
+ Run:
+
+ ```bash
+ conceptledger context
++conceptledger view --json
+ ```
+
+-Use the returned project root, concept ID, capture paths, artifact paths, source revision, and next actions. You are expected to inspect the current source tree directly from the project checkout.
++Use `context` as the agent handoff payload: it provides the project root, concept ID, capture and artifact paths, source revision, and next actions. `view --json` is the concept presentation payload for agents; it adds metadata, artifact details, drift, and excerpts while `context` retains its existing handoff contract. The equivalent global form is `conceptledger --json view`.
++
++You are expected to inspect the current source tree directly from the project checkout.
+
+ If no concept exists, ask the user whether to create one or use `conceptledger new` when creation is clearly requested.
+
+diff --git a/tests/test_cli_errors.py b/tests/test_cli_errors.py
+new file mode 100644
+index 0000000..ab1b7f7
+--- /dev/null
++++ b/tests/test_cli_errors.py
+@@ -0,0 +1,71 @@
++from __future__ import annotations
++
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++
++from conceptledger.project import init_project, load_paths
++from conceptledger.store import new_concept, write_artifact
++
++
++def _project(tmp_path: Path, monkeypatch) -> Path:
++    project = tmp_path / "project"
++    project.mkdir()
++    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
++    init_project(project, external_root="../ledger")
++    return project
++
++
++def _run_cli(project: Path, *args: str) -> subprocess.CompletedProcess[str]:
++    source_root = Path(__file__).resolve().parents[1]
++    env = os.environ.copy()
++    env["PYTHONPATH"] = str(source_root) + os.pathsep + env.get("PYTHONPATH", "")
++    return subprocess.run(
++        [sys.executable, "-m", "conceptledger", *args],
++        cwd=project,
++        env=env,
++        capture_output=True,
++        text=True,
++        check=False,
++    )
++
++
++def test_list_renders_an_empty_inventory(tmp_path: Path, monkeypatch) -> None:
++    project = _project(tmp_path, monkeypatch)
++
++    result = _run_cli(project, "list")
++
++    assert result.returncode == 0
++    assert "ID" in result.stdout
++    assert "error:" not in result.stderr
++    assert "Traceback" not in result.stderr
++
++
++@pytest.mark.parametrize("command", ["status", "view", "context"])
++def test_empty_concept_errors_are_single_line_without_tracebacks(
++    tmp_path: Path, monkeypatch, command: str
++) -> None:
++    project = _project(tmp_path, monkeypatch)
++
++    result = _run_cli(project, command)
++
++    assert result.returncode == 1
++    assert result.stdout == ""
++    assert result.stderr == "error: no concepts exist; run 'conceptledger new'\n"
++    assert "Traceback" not in result.stderr
++
++
++def test_prompt_approve_echo_preserves_bracketed_text(tmp_path: Path, monkeypatch) -> None:
++    project = _project(tmp_path, monkeypatch)
++    paths = load_paths(project, initialize_work=True)
++    concept_id = new_concept(paths, title="Prompt echo")
++    write_artifact(paths, concept_id, "prompt-draft", "Keep [selector] literally.\n")
++
++    result = _run_cli(project, "prompt", "approve", "--yes")
++
++    assert result.returncode == 0
++    assert "Keep [selector] literally.\n" in result.stdout
++    assert "Keep literally." not in result.stdout
+diff --git a/tests/test_cli_output.py b/tests/test_cli_output.py
+new file mode 100644
+index 0000000..668c438
+--- /dev/null
++++ b/tests/test_cli_output.py
+@@ -0,0 +1,108 @@
++from __future__ import annotations
++
++import json
++from io import StringIO
++from pathlib import Path
++
++from rich.console import Console
++from typer.testing import CliRunner
++
++from conceptledger import cli
++from conceptledger.models import Paths
++from conceptledger.store import new_concept, write_artifact
++
++
++def _paths(tmp_path: Path) -> Paths:
++    data = tmp_path / "data"
++    work = tmp_path / "work"
++    data.mkdir()
++    work.mkdir()
++    return Paths(tmp_path, tmp_path / "config.toml", data, work)
++
++
++def test_list_shows_active_concept_and_timestamps(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Output contract")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    output = StringIO()
++    monkeypatch.setattr(cli, "console", Console(file=output, force_terminal=False, width=200))
++
++    result = CliRunner().invoke(cli.app, ["list"])
++
++    assert result.exit_code == 0, result.output
++    rendered = output.getvalue()
++    assert "Active" in rendered
++    assert "ID" in rendered
++    assert "State" in rendered
++    assert "Title" in rendered
++    assert "Created" in rendered
++    assert "Updated" in rendered
++    assert "*" in rendered
++    assert concept_id in rendered
++    assert "Output contract" in rendered
++
++
++def test_status_is_compact_with_artifact_checklist_and_next_actions(
++    tmp_path: Path, monkeypatch
++) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Compact status")
++    write_artifact(paths, concept_id, "idea", "# Idea\n\nSummary.\n")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    output = StringIO()
++    monkeypatch.setattr(cli, "console", Console(file=output, force_terminal=False))
++
++    result = CliRunner().invoke(cli.app, ["status"])
++
++    assert result.exit_code == 0, result.output
++    rendered = output.getvalue()
++    assert "State: idea" in rendered
++    assert "Artifacts:" in rendered
++    assert "- idea: present" in rendered
++    assert "- review: missing" in rendered
++    assert "Next actions:" in rendered
++    assert "Project:" not in rendered
++    assert "Source revision:" not in rendered
++    assert "Temporary captures:" not in rendered
++
++
++def test_global_and_per_command_json_flags_are_compatible(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="JSON contract")
++    write_artifact(paths, concept_id, "idea", "# Idea\n\nSummary.\n")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    runner = CliRunner()
++
++    list_result = runner.invoke(cli.app, ["--json", "list"])
++    status_global = runner.invoke(cli.app, ["--json", "status"])
++    status_alias = runner.invoke(cli.app, ["status", "--json"])
++    context_global = runner.invoke(cli.app, ["--json", "context"])
++    context_alias = runner.invoke(cli.app, ["context", "--json"])
++
++    assert list_result.exit_code == 0, list_result.output
++    listed = json.loads(list_result.output)
++    assert listed == [
++        {
++            "active": True,
++            "created_at": listed[0]["created_at"],
++            "id": concept_id,
++            "state": "idea",
++            "title": "JSON contract",
++            "updated_at": listed[0]["updated_at"],
++        }
++    ]
++    assert status_global.exit_code == status_alias.exit_code == 0
++    assert json.loads(status_global.output) == json.loads(status_alias.output)
++    assert context_global.exit_code == context_alias.exit_code == 0
++    context = json.loads(context_global.output)
++    assert context == json.loads(context_alias.output)
++    assert set(context) == {
++        "project_root",
++        "source_revision",
++        "concept_id",
++        "state",
++        "concept_dir",
++        "captures",
++        "artifacts",
++        "next_actions",
++    }
+diff --git a/tests/test_excerpts.py b/tests/test_excerpts.py
+new file mode 100644
+index 0000000..8ad55f1
+--- /dev/null
++++ b/tests/test_excerpts.py
+@@ -0,0 +1,84 @@
++from __future__ import annotations
++
++from pathlib import Path
++
++import pytest
++
++from conceptledger.excerpts import extract_excerpts
++
++
++def test_idea_excerpt_uses_first_paragraph_under_title(tmp_path: Path) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    (concept / "idea.md").write_text(
++        "# Idea\n\nFirst paragraph.\ncontinued.\n\nSecond paragraph.\n\n## Problem\nProblem details.\n",
++        encoding="utf-8",
++    )
++
++    assert extract_excerpts(concept)["idea"] == "First paragraph.\ncontinued."
++
++
++def test_idea_excerpt_uses_problem_section_when_title_has_no_summary(tmp_path: Path) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    (concept / "idea.md").write_text(
++        "# Idea\n\n## Problem\nThe problem statement.\n\n## Goals\nLater section.\n",
++        encoding="utf-8",
++    )
++
++    assert extract_excerpts(concept)["idea"] == "The problem statement."
++
++
++def test_idea_excerpt_falls_back_to_first_ten_lines(tmp_path: Path) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    lines = [f"line {number}" for number in range(1, 13)]
++    (concept / "idea.md").write_text("\n".join(lines), encoding="utf-8")
++
++    assert extract_excerpts(concept)["idea"] == "\n".join(lines[:10])
++
++
++@pytest.mark.parametrize(
++    "heading",
++    ["Open questions", "Unresolved questions", "Open points", "Unresolved"],
++)
++def test_review_excerpt_recognizes_open_question_headings(tmp_path: Path, heading: str) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    (concept / "review.md").write_text(
++        f"# Review\n\n## {heading}\nQuestion to resolve.\n\n## Decision\nChosen approach.\n",
++        encoding="utf-8",
++    )
++
++    assert extract_excerpts(concept)["review"] == "Question to resolve."
++
++
++def test_review_excerpt_falls_back_to_first_ten_lines(tmp_path: Path) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    lines = [f"line {number}" for number in range(1, 13)]
++    (concept / "review.md").write_text("\n".join(lines), encoding="utf-8")
++
++    assert extract_excerpts(concept)["review"] == "\n".join(lines[:10])
++
++
++def test_prompt_excerpts_use_first_nonempty_title_line(tmp_path: Path) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    (concept / "prompt.draft.md").write_text("\n# Draft title\n\nBody\n", encoding="utf-8")
++    (concept / "prompt.md").write_text("# Approved title\n\nBody\n", encoding="utf-8")
++
++    excerpts = extract_excerpts(concept)
++    assert excerpts["prompt-draft"] == "# Draft title"
++    assert excerpts["prompt"] == "# Approved title"
++
++
++def test_missing_artifacts_have_no_excerpt(tmp_path: Path) -> None:
++    excerpts = extract_excerpts(tmp_path / "concept")
++
++    assert excerpts == {
++        "idea": None,
++        "review": None,
++        "prompt-draft": None,
++        "prompt": None,
++    }
+diff --git a/tests/test_export.py b/tests/test_export.py
+new file mode 100644
+index 0000000..9326d9f
+--- /dev/null
++++ b/tests/test_export.py
+@@ -0,0 +1,73 @@
++from __future__ import annotations
++
++from pathlib import Path
++
++from typer.testing import CliRunner
++
++from conceptledger import cli
++from conceptledger.context import build_dossier
++from conceptledger.export import export_dossier
++from conceptledger.models import Paths
++from conceptledger.store import approve_prompt, new_concept, write_artifact
++
++
++def _paths(tmp_path: Path) -> Paths:
++    data = tmp_path / "data"
++    work = tmp_path / "work"
++    data.mkdir()
++    work.mkdir()
++    return Paths(tmp_path, tmp_path / "config.toml", data, work)
++
++
++def test_export_contains_full_existing_artifacts_in_lifecycle_order(tmp_path: Path) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Export test")
++    write_artifact(paths, concept_id, "idea", "# Idea\n\nFull idea content.\n")
++    write_artifact(paths, concept_id, "review", "# Review\n\nFull review content.\n")
++    write_artifact(paths, concept_id, "prompt-draft", "# Prompt\n\nFull prompt content.\n")
++    approve_prompt(paths, concept_id)
++
++    markdown = export_dossier(build_dossier(paths))
++
++    assert markdown.startswith("# Export test\n\n## Metadata")
++    headings = ["## Idea", "## Review", "## Prompt Draft", "## Approved Prompt"]
++    assert [markdown.index(heading) for heading in headings] == sorted(
++        markdown.index(heading) for heading in headings
++    )
++    assert "Full idea content." in markdown
++    assert "Full review content." in markdown
++    assert "Full prompt content." in markdown
++    assert "Drift" not in markdown
++    assert "Next actions" not in markdown
++    assert "next_actions" not in markdown
++
++
++def test_export_omits_missing_artifact_sections(tmp_path: Path) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Partial export")
++    write_artifact(paths, concept_id, "idea", "# Idea\n\nOnly artifact.\n")
++
++    markdown = export_dossier(build_dossier(paths))
++
++    assert "## Idea" in markdown
++    assert "Only artifact." in markdown
++    assert "## Review" not in markdown
++    assert "## Prompt Draft" not in markdown
++    assert "## Approved Prompt" not in markdown
++
++
++def test_export_cli_writes_markdown_to_stdout_or_file(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="CLI export")
++    write_artifact(paths, concept_id, "idea", "# Idea\n\nExported from CLI.\n")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    runner = CliRunner()
++
++    stdout_result = runner.invoke(cli.app, ["export"])
++    target = tmp_path / "dossier.md"
++    file_result = runner.invoke(cli.app, ["export", "--file", str(target)])
++
++    assert stdout_result.exit_code == 0, stdout_result.output
++    assert file_result.exit_code == 0, file_result.output
++    assert stdout_result.output.startswith("# CLI export")
++    assert target.read_text(encoding="utf-8") == stdout_result.output
+diff --git a/tests/test_view.py b/tests/test_view.py
+new file mode 100644
+index 0000000..e743483
+--- /dev/null
++++ b/tests/test_view.py
+@@ -0,0 +1,80 @@
++from __future__ import annotations
++
++import json
++from io import StringIO
++from pathlib import Path
++
++from rich.console import Console
++from typer.testing import CliRunner
++
++from conceptledger import cli
++from conceptledger.models import Paths
++from conceptledger.store import new_concept, write_artifact
++
++
++def _paths(tmp_path: Path) -> Paths:
++    data = tmp_path / "data"
++    work = tmp_path / "work"
++    data.mkdir()
++    work.mkdir()
++    return Paths(tmp_path, tmp_path / "config.toml", data, work)
++
++
++def test_view_json_emits_dossier_and_defaults_to_active_concept(
++    tmp_path: Path, monkeypatch
++) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="View test")
++    write_artifact(paths, concept_id, "idea", "# Idea\n\nA short summary.\n")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    runner = CliRunner()
++
++    global_json = runner.invoke(cli.app, ["--json", "view"])
++    local_json = runner.invoke(cli.app, ["view", "--json"])
++
++    assert global_json.exit_code == 0, global_json.output
++    assert local_json.exit_code == 0, local_json.output
++    dossier = json.loads(global_json.output)
++    assert dossier == json.loads(local_json.output)
++    assert dossier["id"] == concept_id
++    assert dossier["title"] == "View test"
++    assert dossier["state"] == "idea"
++    assert dossier["artifacts"]["idea"]["size"] > 0
++    assert dossier["excerpts"]["idea"] == "A short summary."
++    assert set(dossier["drift"]) == {"review_source_revision", "current_head", "status"}
++
++
++def test_view_renders_dossier_and_full_artifact_contents(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Readable view")
++    write_artifact(
++        paths,
++        concept_id,
++        "idea",
++        "# Idea\n\nShort excerpt.\n\n## Details\nComplete artifact body.\n",
++    )
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    runner = CliRunner()
++
++    excerpt_output = StringIO()
++    monkeypatch.setattr(cli, "console", Console(file=excerpt_output, force_terminal=False))
++    excerpt_result = runner.invoke(cli.app, ["view"])
++    assert excerpt_result.exit_code == 0, excerpt_result.output
++    rendered = excerpt_output.getvalue()
++    assert "Lifecycle" in rendered
++    assert "Drift: unknown" in rendered
++    assert "Captures" in rendered
++    assert "Artifacts" in rendered
++    assert "Excerpts" in rendered
++    assert "Short excerpt." in rendered
++    assert "Complete artifact body." not in rendered
++    assert "Next actions" in rendered
++
++    full_output = StringIO()
++    monkeypatch.setattr(cli, "console", Console(file=full_output, force_terminal=False))
++    full_result = runner.invoke(cli.app, ["view", "--full"])
++    assert full_result.exit_code == 0, full_result.output
++    full_rendered = full_output.getvalue()
++    assert "Full artifact contents" in full_rendered
++    assert "Complete artifact body." in full_rendered
++    assert "Excerpts" not in full_rendered

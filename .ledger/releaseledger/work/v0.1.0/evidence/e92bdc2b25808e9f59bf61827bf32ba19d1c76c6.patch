@@ -1,0 +1,3235 @@
+ .github/workflows/codecov.yml               |  20 +++
+ .github/workflows/pre-commit.yml            |  31 ++++
+ .github/workflows/python-publish.yml        |  39 +++++
+ .github/workflows/test.yml                  |  22 ---
+ .github/workflows/tests.yml                 |  56 +++++++
+ MANIFEST.in                                 |   1 +
+ README.md                                   | 228 ++++++--------------------
+ conceptledger/cli.py                        | 148 +++++++++++------
+ conceptledger/context.py                    | 242 +++++++++++++++++++++-------
+ conceptledger/excerpts.py                   |  12 +-
+ conceptledger/export.py                     |   9 +-
+ conceptledger/models.py                     |  13 ++
+ conceptledger/project.py                    |  39 ++++-
+ conceptledger/render.py                     |  50 +++---
+ conceptledger/skills/conceptledger/SKILL.md |  33 ++--
+ conceptledger/store.py                      | 143 +++++++++++-----
+ docs/agents.md                              |  55 +++++++
+ docs/cli.md                                 |  54 +++++++
+ docs/concepts.md                            |  98 +++++++++++
+ docs/getting-started.md                     |  90 +++++++++++
+ docs/index.md                               |  29 ++++
+ docs/release.md                             |  61 +++++++
+ docs/storage.md                             |  40 +++++
+ docs/troubleshooting.md                     |  37 +++++
+ docs/workflow.md                            |  48 ++++++
+ pyproject.toml                              |  12 +-
+ skills/conceptledger/SKILL.md               |  34 ++--
+ tests/test_cli_errors.py                    |  61 ++++++-
+ tests/test_cli_output.py                    |  84 ++++++++--
+ tests/test_context.py                       | 108 +++++++++++++
+ tests/test_excerpts.py                      |  32 ++--
+ tests/test_export.py                        |  20 ++-
+ tests/test_project.py                       |  28 +++-
+ tests/test_store.py                         | 160 +++++++++++++++++-
+ tests/test_view.py                          |  81 ++++++----
+ 35 files changed, 1730 insertions(+), 488 deletions(-)
+
+diff --git a/.github/workflows/codecov.yml b/.github/workflows/codecov.yml
+new file mode 100644
+index 0000000..38168bd
+--- /dev/null
++++ b/.github/workflows/codecov.yml
+@@ -0,0 +1,20 @@
++name: CodeCov
++on: push
++jobs:
++  run:
++    runs-on: ubuntu-latest
++    env:
++      OS: ubuntu-latest
++    steps:
++    - uses: actions/checkout@master
++    - name: Setup Python
++      uses: actions/setup-python@master
++    - name: 'generate report'
++      run: |
++        pip install coverage click pytest pytest-cov
++        pip install -e .
++        pytest --cov --cov-branch --cov-report=xml
++    - name: Upload coverage to Codecov
++      uses: codecov/codecov-action@v5
++      with:
++        token: ${{ secrets.CODECOV_TOKEN }} # required
+diff --git a/.github/workflows/pre-commit.yml b/.github/workflows/pre-commit.yml
+new file mode 100644
+index 0000000..c37febf
+--- /dev/null
++++ b/.github/workflows/pre-commit.yml
+@@ -0,0 +1,31 @@
++name: pre-commit
++
++on:
++  pull_request:
++  push:
++
++jobs:
++  pre-commit:
++    runs-on: ubuntu-latest
++
++    steps:
++      - uses: actions/checkout@v4
++
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.13"
++
++      - uses: actions/setup-node@v4
++        with:
++          node-version: "20"
++
++      - name: Install Python tools
++        run: |
++          python -m pip install --upgrade pip
++          python -m pip install "ruff==0.17.6"
++
++      - name: Install Node tools
++        run: |
++          npm install -g prettier@2.7.1 @prettier/plugin-xml@2.2.0 eslint
++
++      - uses: pre-commit/action@v3.0.1
+diff --git a/.github/workflows/python-publish.yml b/.github/workflows/python-publish.yml
+new file mode 100644
+index 0000000..ede3dae
+--- /dev/null
++++ b/.github/workflows/python-publish.yml
+@@ -0,0 +1,39 @@
++# This workflow will upload a Python Package using Twine when a release is created
++# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python#publishing-to-package-registries
++
++# This workflow uses actions that are not certified by GitHub.
++# They are provided by a third-party and are governed by
++# separate terms of service, privacy policy, and support
++# documentation.
++
++name: Upload Python Package
++
++on:
++  release:
++    types: [published]
++
++permissions:
++  contents: read
++
++jobs:
++  deploy:
++
++    runs-on: ubuntu-latest
++
++    steps:
++    - uses: actions/checkout@v3
++    - name: Set up Python
++      uses: actions/setup-python@v3
++      with:
++        python-version: '3.x'
++    - name: Install dependencies
++      run: |
++        python -m pip install --upgrade pip
++        pip install build
++    - name: Build package
++      run: python -m build
++    - name: Publish package
++      uses: pypa/gh-action-pypi-publish@v1.13.0
++      with:
++        user: __token__
++        password: ${{ secrets.PYPI_API_TOKEN }}
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+deleted file mode 100644
+index f800f2f..0000000
+--- a/.github/workflows/test.yml
++++ /dev/null
+@@ -1,22 +0,0 @@
+-name: test
+-
+-on:
+-  push:
+-  pull_request:
+-
+-jobs:
+-  test:
+-    runs-on: ubuntu-latest
+-    strategy:
+-      matrix:
+-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+-    steps:
+-      - uses: actions/checkout@v4
+-        with:
+-          fetch-depth: 0
+-      - uses: actions/setup-python@v5
+-        with:
+-          python-version: ${{ matrix.python-version }}
+-      - run: python -m pip install -e ".[dev]"
+-      - run: pytest -q
+-      - run: ruff check .
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+new file mode 100644
+index 0000000..7d04ee6
+--- /dev/null
++++ b/.github/workflows/tests.yml
+@@ -0,0 +1,56 @@
++name: Run tests
++on: [push, pull_request]
++jobs:
++  test:
++    runs-on: ${{ matrix.os }}
++    strategy:
++      fail-fast: false
++      matrix:
++        os: [ubuntu-latest, windows-latest, macos-latest]
++        python-version: ["3.10", "3.11", "3.12", "3.13"]
++        ledgercore-spec:
++          - "ledgercore==0.6.0"
++          - "ledgercore>=0.6.0,<0.7.0"
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
++      - uses: actions/setup-python@v5
++        with:
++          python-version: ${{ matrix.python-version }}
++      - name: Install packages
++        run: python -m pip install -e ".[dev]" '${{ matrix.ledgercore-spec }}'
++      - name: Check public contracts
++        run: |
++          contractledger scan --json
++          contractledger check --json
++          contractledger baseline diff --json
++      - name: Run tests
++        if: runner.os != 'Windows'
++        run: python -m pytest -q
++      - name: Run tests on Windows
++        if: runner.os == 'Windows'
++        timeout-minutes: 60
++        env:
++          PYTHONFAULTHANDLER: "1"
++        run: python -X faulthandler -m pytest -vv
++      - run: ruff check .
++
++  release-gates:
++    runs-on: ubuntu-latest
++    needs: test
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.13"
++      - run: python -m pip install -e ".[dev,docs,release]"
++      - run: pytest -q
++      - run: ruff check .
++      - run: mypy conceptledger
++      - run: python -m compileall -q conceptledger
++      - run: python -m sphinx -W -b html docs docs/_build/html
++      - run: python -m build
++      - run: python -m twine check dist/*
+diff --git a/MANIFEST.in b/MANIFEST.in
+index e8dfdfd..48e9a35 100644
+--- a/MANIFEST.in
++++ b/MANIFEST.in
+@@ -1,2 +1,3 @@
+ include LICENSE
++recursive-include docs *.md
+ recursive-include skills *.md
+diff --git a/README.md b/README.md
+index 7ef00e3..7a6c24d 100644
+--- a/README.md
++++ b/README.md
+@@ -1,225 +1,95 @@
+ # conceptledger
+
+-`conceptledger` is a small Ledgerwerk-style CLI for the phase **before Planledger**.
+-It helps you turn rough software ideas—including photographed handwritten notes and diagrams—into source-aware reviewed prompts without storing the photos in Git.
+-
+-Conceptledger itself does not call an LLM. Start your coding harness (for example Pi) from the source checkout and let its Conceptledger skill drive the CLI while the harness inspects the actual project code.
+-
+-## Product boundary
++Conceptledger is the pre-planning ledger in the Ledgerwerk workflow. Use it when you have a rough idea, note, image, or drawing but are not ready to create an implementation plan.
+
+ ```text
+-paper / rough idea
+-       |
+-       v
+- temporary capture       (Ledgercore cache; never Git)
+-       |
+-       v
+-     idea.md              normalized text + ASCII diagrams
+-       |
+-       v
+- source-aware discussion (Pi/coding agent in the source checkout)
+-       |
+-       v
+-    review.md             durable conclusions, source revision recorded
+-       |
+-       v
+- prompt.draft.md
+-       |
+-       v
+-    prompt.md             explicit human approval
+-       |
+-       v
+-    Planledger
++rough input
++  -> conceptledger
++  -> reviewed concept
++  -> planledger
++  -> plan
++  -> taskledger
++  -> tasks
+ ```
+
+-Conceptledger does **not** own implementation plans, chat transcripts, source code, LLM/provider configuration, or durable image archives.
+-
+-## Storage model
+-
+-The MVP uses Ledgercore schema 3 with two mounts:
+-
+-```toml
+-[ledgers.conceptledger.mounts.data]
+-storage = "external"
+-root = "../ledger"
+-
+-[ledgers.conceptledger.mounts.work]
+-storage = "cache"
+-```
++A coding agent uses Conceptledger while inspecting the real source checkout. Conceptledger itself does not call an LLM, implement the resulting plan, or own tasks.
+
+-`conceptledger init` registers this in the source project's `.ledger/ledger.toml` and creates `.ledger/conceptledger/config.toml`.
++## Install
+
+-With these sibling directories:
++Conceptledger requires Python 3.10 or newer. Install the public package with:
+
+-```text
+-~/src/
+-├── myproj1/        # source Git repository
+-└── ledger/         # your private Git repository
+-```
+-
+-Ledgercore resolves durable Conceptledger data below the private repository as:
+-
+-```text
+-../ledger/conceptledger/<project-uuid>/data/
+-└── concepts/
+-    └── concept-<uuid7>/
+-        ├── meta.toml
+-        ├── idea.md
+-        ├── review.md
+-        ├── prompt.draft.md
+-        └── prompt.md
++```bash
++python -m pip install conceptledger
++conceptledger --version
+ ```
+
+-Temporary images and active-checkout state live in Ledgercore's checkout-local cache mount, not in either Git repository.
+-
+-## Install for development
++For development, clone the repository and install its development dependencies:
+
+ ```bash
+-git init
+ python -m pip install -e ".[dev]"
+ ```
+
+-The project intentionally has **no `src/` layer**. Versions are derived from Git tags using `setuptools_scm`.
+-
+-## Initial setup
++## Five-minute workflow
+
+-Create or clone your private sibling ledger repository first:
++Run these commands from the source project checkout:
+
+ ```bash
+-cd ~/src
+-git clone <your-private-ledger-remote> ledger
+-# or: mkdir ledger && git -C ledger init
+-```
+-
+-Then from a source project:
+-
+-```bash
+-cd ~/src/myproj1
+ conceptledger init
++conceptledger new "Improve the service boundary"
++conceptledger status --json
+ ```
+
+-This does not initialize or push Git repositories for you.
+-
+-## Phone / Termux flow
+-
+-Create a concept and take a photo using Termux:API:
+-
+-```bash
+-cd ~/src/myproj1
+-conceptledger new "Refactor service boundary"
+-conceptledger capture camera
+-```
+-
+-Or import an existing camera image:
++A coding agent can then normalize the idea, inspect relevant source and tests, discuss tradeoffs, and record durable conclusions. Conceptledger stores the artifacts supplied by the agent; it does not generate them by calling a model.
+
+ ```bash
+-conceptledger capture add ~/storage/dcim/Camera/IMG_1234.jpg
+-```
+-
+-Inspect what an agent will see:
+-
+-```bash
+-conceptledger context
++conceptledger idea set --file /tmp/idea.md
++conceptledger review set --file /tmp/review.md
++conceptledger concept set --file /tmp/concept.md
++conceptledger concept show --draft
+ ```
+
+-Then start Pi from the **source project**:
++Approval is a separate, human-owned action. Only approve after explicit authorization, then verify readiness before handing the artifact to Planledger:
+
+ ```bash
+-pi
++conceptledger concept approve
++conceptledger status --json
++conceptledger concept path
+ ```
+
+-Example user instruction:
++A concept is ready only when `ready_for_planning` is true. When it is false, inspect `blockers` and follow `next_actions`. An `approved` stage alone does not guarantee readiness.
+
+-> Load the Conceptledger skill and review the new concept. Read my drawing, convert the diagram to ASCII, inspect the current source code, and discuss whether this would be a good refactoring.
++## Images and diagrams
+
+-Pi has the source tree as its working context. The skill tells it to use `conceptledger context`, inspect temporary captures when vision is available, write the normalized idea, examine the source code, and later distill the discussion.
++Use `conceptledger capture add IMAGE` to store a local image for the agent to inspect. On Termux with Termux:API, `conceptledger capture camera` can capture from the device camera. The agent should transcribe the image faithfully, represent diagrams as ASCII, and ask about ambiguities. Keep captures until the user verifies the normalized `idea.md`, then clear them with `conceptledger capture clear`.
+
+-## Core CLI
+-
+-```text
+-conceptledger [--json] COMMAND
+-conceptledger init [--external-root ../ledger]
+-conceptledger new [TITLE]
+-conceptledger use CONCEPT
+-conceptledger list
+-conceptledger status [CONCEPT] [--json]
+-conceptledger view [CONCEPT] [--details] [--full] [--json]
+-conceptledger export [CONCEPT] [--file FILE]
+-conceptledger context [CONCEPT] [--json]
+-
+-conceptledger capture add IMAGE... [--concept ID]
+-conceptledger capture camera [--concept ID] [--camera N]
+-conceptledger capture list [--concept ID]
+-conceptledger capture clear [--concept ID]
+-
+-conceptledger idea set --file FILE [--concept ID]
+-conceptledger idea show [--concept ID]
+-
+-conceptledger review set --file FILE [--concept ID]
+-conceptledger review show [--concept ID]
+-
+-conceptledger prompt set --file FILE [--concept ID]
+-conceptledger prompt show --draft [--concept ID]
+-conceptledger prompt approve [--concept ID]
+-conceptledger prompt show [--concept ID]
+-conceptledger prompt path [--concept ID]
+-```
++## Discover the agent skill
+
+-Global `--json` precedes the command and applies to `list`, `status`, `view`, and `context`. `status` and `context` also retain their command-local `--json` aliases.
+-
+-These commands serve distinct purposes:
+-
+-- `status` checks the current concept lifecycle and artifact checklist. `status --json` returns an `empty` state with `active_concept: null` and a create action when no concepts exist.
+-- `view` is the concise human presentation of the idea, conclusions, open questions, source freshness, prompt state, and next action.
+-- `view --details` adds diagnostic identity, paths, revisions, timestamps, lifecycle, captures, and artifact metadata.
+-- `view --full` renders the durable artifact contents as Markdown. An unchanged draft is not repeated after prompt approval.
+-- `view --json` emits the complete machine presentation dossier, including artifact details and semantic excerpts. The global form is `conceptledger --json view`. Human flags are ignored when JSON output is selected.
+-- `context` is the agent handoff payload with capture and artifact paths, source revision, and next actions.
+-- `export` writes a portable, lossless Markdown dossier to stdout or `--file`.
+-
+-Concept selectors accept the full ID or a unique prefix.
+-
+-## Why captures are cache data
+-
+-The paper remains the original source. A photo exists only to get the idea into the model. Once `idea.md` contains a reviewed transcription and ASCII representation of the diagram, the image can be deleted:
++The packaged workflow can be printed or located without inspecting `site-packages` manually:
+
+ ```bash
+-conceptledger capture clear
++conceptledger skill show
++conceptledger skill path
+ ```
+
+-Because captures use Ledgercore's checkout-scoped cache mount, they are not synchronized to your PC. The durable `idea.md`, `review.md`, and prompt are synchronized by your private ledger Git repository.
++Conceptledger does not require Pi and contains no Pi API integration.
+
+-## Source revision
++## Documentation
+
+-When an agent stores a review with:
++- [Getting started](docs/getting-started.md)
++- [Concept lifecycle and readiness](docs/concepts.md)
++- [Workflow](docs/workflow.md)
++- [CLI reference](docs/cli.md)
++- [Coding agents](docs/agents.md)
++- [Storage](docs/storage.md)
++- [Troubleshooting](docs/troubleshooting.md)
++- [Release guide](docs/release.md)
+
+-```bash
+-conceptledger review set --file /tmp/review.md
+-```
+-
+-Conceptledger records the current source repository `git rev-parse HEAD` in `meta.toml`. This makes later reviews traceable to the code state the agent inspected.
+-
+-## Pi skill
+-
+-The repository contains:
+-
+-```text
+-skills/conceptledger/SKILL.md
+-```
+-
+-Make that skill available to your Pi installation using your normal skill installation/symlink workflow. Conceptledger does not require Pi and contains no Pi API integration.
++Build the Sphinx documentation with `python -m sphinx -W -b html docs docs/_build/html`.
+
+-## Private ledger Git
++## Storage at a glance
+
+-Conceptledger deliberately does not run `git pull`, `commit`, or `push`. Your external store can contain data from several Ledgercore projects and can be synchronized normally:
+-
+-```bash
+-git -C ../ledger status
+-git -C ../ledger add .
+-git -C ../ledger commit -m "Update concepts"
+-git -C ../ledger push
+-```
++By default, Conceptledger stores durable data in the sibling `../ledger` repository through Ledgercore's external data mount. Checkout-local work state and temporary captures use Ledgercore's cache mount. Conceptledger never automatically commits or pushes either the source repository or ledger data. See the [storage guide](docs/storage.md) for details.
+
+ ## License
+
+-Apache License 2.0. See `LICENSE`.
++Apache License 2.0. See [LICENSE](LICENSE).
+diff --git a/conceptledger/cli.py b/conceptledger/cli.py
+index b6e271a..0cc67df 100644
+--- a/conceptledger/cli.py
++++ b/conceptledger/cli.py
+@@ -1,6 +1,8 @@
+ from __future__ import annotations
+
+ import json
++import sys
++from importlib.resources import files
+ from pathlib import Path
+ from typing import Annotated
+
+@@ -10,13 +12,17 @@ from rich.table import Table
+
+ from conceptledger import __version__
+ from conceptledger.captures import add_capture, camera_capture, clear_captures, list_captures
+-from conceptledger.context import build_context, build_dossier
+-from conceptledger.errors import ConceptledgerError
++from conceptledger.context import assess_concept, build_context, build_dossier
++from conceptledger.errors import (
++    ConceptledgerError,
++    ConceptNotFoundError,
++    NotInitializedError,
++)
+ from conceptledger.export import export_dossier
+ from conceptledger.project import DEFAULT_EXTERNAL_ROOT, init_project, load_paths
+ from conceptledger.render import render_dossier
+ from conceptledger.store import (
+-    approve_prompt,
++    approve_concept,
+     artifact_path,
+     get_active,
+     list_concepts,
+@@ -32,11 +38,13 @@ app = typer.Typer(
+ capture_app = typer.Typer(no_args_is_help=True, help="Manage checkout-local image captures.")
+ idea_app = typer.Typer(no_args_is_help=True, help="Manage the normalized idea artifact.")
+ review_app = typer.Typer(no_args_is_help=True, help="Manage source-aware review conclusions.")
+-prompt_app = typer.Typer(no_args_is_help=True, help="Manage the downstream planning prompt.")
++concept_app = typer.Typer(no_args_is_help=True, help="Manage the Planledger handoff concept.")
++skill_app = typer.Typer(no_args_is_help=True, help="Show the installed Conceptledger agent skill.")
+ app.add_typer(capture_app, name="capture")
+ app.add_typer(idea_app, name="idea")
+ app.add_typer(review_app, name="review")
+-app.add_typer(prompt_app, name="prompt")
++app.add_typer(concept_app, name="concept")
++app.add_typer(skill_app, name="skill")
+ console = Console()
+
+
+@@ -99,18 +107,26 @@ def list_command(ctx: typer.Context) -> None:
+     paths = load_paths(Path.cwd())
+     active = get_active(paths)
+     items = list_concepts(paths)
++    assessments = {item.concept_id: assess_concept(paths, item.concept_id) for item in items}
+     if ctx.obj.get("json_output"):
+-        payload = [
+-            {
+-                "active": item.concept_id == active,
+-                "created_at": item.created_at,
+-                "id": item.concept_id,
+-                "state": item.state,
+-                "title": item.title,
+-                "updated_at": item.updated_at,
+-            }
+-            for item in items
+-        ]
++        payload = {
++            "schema_version": 1,
++            "concepts": [
++                {
++                    "active": item.concept_id == active,
++                    "blockers": list(assessments[item.concept_id].blockers),
++                    "created_at": item.created_at,
++                    "id": item.concept_id,
++                    "ready_for_planning": assessments[item.concept_id].ready_for_planning,
++                    "stage": assessments[item.concept_id].stage,
++                    "state": assessments[item.concept_id].stage,
++                    "title": item.title,
++                    "updated_at": item.updated_at,
++                    "warnings": list(assessments[item.concept_id].warnings),
++                }
++                for item in items
++            ],
++        }
+         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+         return
+     table = Table("Active", "ID", "State", "Title", "Created", "Updated")
+@@ -118,7 +134,7 @@ def list_command(ctx: typer.Context) -> None:
+         table.add_row(
+             "*" if item.concept_id == active else "",
+             item.concept_id,
+-            item.state,
++            assessments[item.concept_id].stage,
+             item.title or "",
+             item.created_at or "",
+             item.updated_at or "",
+@@ -136,20 +152,25 @@ def status(
+ ) -> None:
+     """Show the active/latest concept and its lifecycle state."""
+     paths = load_paths(Path.cwd())
+-    if (
+-        selector is None
+-        and not list_concepts(paths)
+-        and (json_output or ctx.obj.get("json_output"))
+-    ):
+-        empty_payload = {
+-            "state": "empty",
+-            "active_concept": None,
+-            "next_actions": ["Create a concept with `conceptledger new`."],
+-        }
+-        typer.echo(json.dumps(empty_payload, indent=2, sort_keys=True))
++    json_enabled = json_output or ctx.obj.get("json_output")
++    if selector is None and not list_concepts(paths):
++        if json_enabled:
++            empty_payload = {
++                "schema_version": 1,
++                "state": "empty",
++                "stage": "empty",
++                "active_concept": None,
++                "ready_for_planning": False,
++                "blockers": ["concept-missing"],
++                "warnings": [],
++                "next_actions": ["Create a concept with `conceptledger new`."],
++            }
++            typer.echo(json.dumps(empty_payload, indent=2, sort_keys=True))
++        else:
++            console.print("No concepts exist. Create one with `conceptledger new`.")
+         return
+     payload = build_context(paths, selector)
+-    if json_output or ctx.obj.get("json_output"):
++    if json_enabled:
+         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+         return
+     console.print(f"State: {payload['state']}")
+@@ -315,62 +336,93 @@ def review_show(concept: Annotated[str | None, typer.Option("--concept", "-c")]
+     _artifact_show("review", concept)
+
+
+-@prompt_app.command("set")
+-def prompt_set(
++@concept_app.command("set")
++def concept_set(
+     file: Annotated[Path, typer.Option("--file", exists=True, dir_okay=False, readable=True)],
+     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+ ) -> None:
+-    """Write prompt.draft.md; approval is a separate human-visible step."""
+-    _artifact_set("prompt-draft", file, concept)
++    """Write concept.draft.md; approval is a separate human-visible step."""
++    _artifact_set("concept-draft", file, concept)
+
+
+-@prompt_app.command("show")
+-def prompt_show(
++@concept_app.command("show")
++def concept_show(
+     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+     draft: Annotated[
+-        bool, typer.Option("--draft", help="Show the draft instead of approved prompt.")
++        bool, typer.Option("--draft", help="Show the draft instead of approved concept.")
+     ] = False,
+ ) -> None:
+-    _artifact_show("prompt-draft" if draft else "prompt", concept)
++    _artifact_show("concept-draft" if draft else "concept", concept)
+
+
+-@prompt_app.command("path")
+-def prompt_path(
++@concept_app.command("path")
++def concept_path(
+     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+     draft: Annotated[bool, typer.Option("--draft")] = False,
+ ) -> None:
+     paths = load_paths(Path.cwd())
+     concept_id = select_concept(paths, concept)
+-    path = artifact_path(paths, concept_id, "prompt-draft" if draft else "prompt")
++    path = artifact_path(paths, concept_id, "concept-draft" if draft else "concept")
++    if not path.is_file():
++        raise ConceptledgerError(f"{path.name} does not exist")
+     typer.echo(str(path))
+
+
+-@prompt_app.command("approve")
+-def prompt_approve(
++@concept_app.command("approve")
++def concept_approve(
+     concept: Annotated[str | None, typer.Option("--concept", "-c")] = None,
+     yes: Annotated[
+         bool,
+         typer.Option(
+             "--yes",
+             "-y",
+-            help="Approve without prompting; use only after explicit user authorization.",
++            help="Approve without confirmation; use only after explicit user authorization.",
+         ),
+     ] = False,
+ ) -> None:
+     paths = load_paths(Path.cwd())
+     concept_id = select_concept(paths, concept)
+-    draft = artifact_path(paths, concept_id, "prompt-draft")
++    draft = artifact_path(paths, concept_id, "concept-draft")
+     if not draft.is_file():
+-        raise ConceptledgerError("prompt.draft.md does not exist")
++        raise ConceptledgerError("concept.draft.md does not exist")
+     typer.echo(draft.read_text(encoding="utf-8"), nl=False)
+     if not yes:
+-        typer.confirm("Approve this prompt?", abort=True)
+-    console.print(approve_prompt(paths, concept_id))
++        typer.confirm("Approve this concept?", abort=True)
++    console.print(approve_concept(paths, concept_id))
++
++
++@skill_app.command("show")
++def skill_show() -> None:
++    """Print the packaged Conceptledger agent skill."""
++    skill = files("conceptledger") / "skills" / "conceptledger" / "SKILL.md"
++    typer.echo(skill.read_text(encoding="utf-8"), nl=False)
++
++
++@skill_app.command("path")
++def skill_path() -> None:
++    """Print the installed path of the packaged agent skill."""
++    skill = files("conceptledger") / "skills" / "conceptledger" / "SKILL.md"
++    typer.echo(str(skill))
++
++
++def _error_code(error: ConceptledgerError) -> str:
++    if isinstance(error, NotInitializedError):
++        return "not-initialized"
++    if isinstance(error, ConceptNotFoundError):
++        return "concept-not-found"
++    return "conceptledger-error"
+
+
+ def run() -> None:
+     try:
+         app()
+     except ConceptledgerError as exc:
+-        typer.echo(f"error: {exc}", err=True)
++        if "--json" in sys.argv[1:]:
++            payload = {
++                "schema_version": 1,
++                "error": {"code": _error_code(exc), "message": str(exc)},
++            }
++            typer.echo(json.dumps(payload, indent=2, sort_keys=True))
++        else:
++            typer.echo(f"error: {exc}", err=True)
+         raise SystemExit(1) from None
+diff --git a/conceptledger/context.py b/conceptledger/context.py
+index a409139..fbb22e3 100644
+--- a/conceptledger/context.py
++++ b/conceptledger/context.py
+@@ -1,77 +1,225 @@
+ from __future__ import annotations
+
++import hashlib
+ from datetime import datetime, timezone
+ from pathlib import Path
+ from typing import Any
+
+ from conceptledger.captures import list_captures
+ from conceptledger.excerpts import extract_excerpts
+-from conceptledger.models import Paths
+-from conceptledger.store import (
+-    artifact_path,
+-    concept_meta,
+-    concept_state,
+-    git_revision,
+-    select_concept,
+-)
+-
+-
+-def _prompt_status(concept_dir: Path) -> dict[str, bool | str | None]:
+-    draft_path = concept_dir / "prompt.draft.md"
+-    approved_path = concept_dir / "prompt.md"
++from conceptledger.models import ConceptAssessment, Paths
++from conceptledger.store import artifact_path, concept_meta, git_revision, select_concept
++
++_ARTIFACTS = ("idea", "review", "concept-draft", "concept")
++
++
++def _sha256(path: Path) -> str | None:
++    if not path.is_file():
++        return None
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def assess_concept(paths: Paths, concept_id: str) -> ConceptAssessment:
++    meta = concept_meta(paths, concept_id)
++    artifact_paths = {name: artifact_path(paths, concept_id, name) for name in _ARTIFACTS}
++    hashes = {name: _sha256(path) for name, path in artifact_paths.items()}
++
++    idea_hash = hashes["idea"]
++    review_hash = hashes["review"]
++    draft_hash = hashes["concept-draft"]
++    approved_hash = hashes["concept"]
++
++    idea_current = idea_hash is not None and meta.get("idea_sha256") == idea_hash
++    review_current = (
++        review_hash is not None
++        and meta.get("review_sha256") == review_hash
++        and meta.get("review_idea_sha256") == idea_hash
++        and idea_hash is not None
++    )
++    handoff_current = (
++        draft_hash is not None
++        and meta.get("handoff_draft_sha256") == draft_hash
++        and meta.get("handoff_review_sha256") == review_hash
++        and review_hash is not None
++        and review_current
++    )
++    approval_current = (
++        approved_hash is not None
++        and meta.get("approved_handoff_sha256") == approved_hash
++        and approved_hash == draft_hash
++        and handoff_current
++    )
++
++    current_head = git_revision(paths.project_root)
++    review_revision = meta.get("review_source_revision")
++    if review_hash is None or review_revision is None or current_head is None:
++        source_status = "unknown"
++    elif review_revision == current_head:
++        source_status = "ok"
++    else:
++        source_status = "stale"
++
++    blockers: list[str] = []
++    warnings: list[str] = []
++    if idea_hash is None:
++        blockers.append("idea-missing")
++    elif not idea_current:
++        blockers.append("idea-content-hash-mismatch")
++
++    if review_hash is None:
++        blockers.append("review-missing")
++    else:
++        if idea_hash is None:
++            blockers.append("review-orphaned")
++        elif meta.get("review_idea_sha256") != idea_hash:
++            blockers.append("review-stale-after-idea-change")
++        if meta.get("review_sha256") != review_hash:
++            blockers.append("review-content-hash-mismatch")
++        if source_status == "stale":
++            blockers.append("source-changed-since-review")
++        elif source_status == "unknown":
++            warnings.append("source-revision-unknown")
++
++    if draft_hash is None:
++        blockers.append("planning-handoff-missing")
++    else:
++        if review_hash is None or not review_current:
++            blockers.append("handoff-orphaned")
++        elif meta.get("handoff_review_sha256") != review_hash:
++            blockers.append("handoff-stale-after-review-change")
++        if meta.get("handoff_draft_sha256") != draft_hash:
++            blockers.append("handoff-draft-content-hash-mismatch")
++
++    if approved_hash is None:
++        blockers.append("approval-missing")
++    else:
++        if not handoff_current:
++            blockers.append("approved-handoff-orphaned")
++        if not approval_current:
++            blockers.append("approved-handoff-stale")
++
++    stage = "captured"
++    if idea_current:
++        stage = "idea"
++    if review_current:
++        stage = "reviewed"
++    if handoff_current:
++        stage = "concept-draft"
++    if approval_current:
++        stage = "approved"
++
++    ready = (
++        idea_current
++        and review_current
++        and handoff_current
++        and approval_current
++        and source_status != "stale"
++    )
++    return ConceptAssessment(
++        stage=stage,
++        ready_for_planning=ready,
++        blockers=tuple(blockers),
++        warnings=tuple(warnings),
++        idea_current=idea_current,
++        review_current=review_current,
++        handoff_current=handoff_current,
++        approval_current=approval_current,
++        source_status=source_status,
++    )
++
++
++def _concept_status(
++    concept_dir: Path, assessment: ConceptAssessment
++) -> dict[str, bool | str | None]:
++    draft_path = concept_dir / "concept.draft.md"
++    approved_path = concept_dir / "concept.md"
+     has_draft = draft_path.is_file()
+     has_approved = approved_path.is_file()
++    matches = (
++        draft_path.read_bytes() == approved_path.read_bytes()
++        if has_draft and has_approved
++        else None
++    )
+     if has_approved:
+-        if not has_draft:
+-            return {"status": "approved", "draft_matches_approved": None}
+-        matches = draft_path.read_text(encoding="utf-8") == approved_path.read_text(
+-            encoding="utf-8"
+-        )
+-        return {
+-            "status": "approved" if matches else "draft-changed-after-approval",
+-            "draft_matches_approved": matches,
+-        }
++        if assessment.approval_current:
++            status = "approved"
++        elif matches is False:
++            status = "draft-changed-after-approval"
++        else:
++            status = "stale"
++        return {"status": status, "draft_matches_approved": matches}
+     if has_draft:
+         return {"status": "draft", "draft_matches_approved": None}
+     return {"status": "none", "draft_matches_approved": None}
+
+
+-def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+-    concept_id = select_concept(paths, selector)
++def _next_actions(assessment: ConceptAssessment) -> list[str]:
++    if not assessment.idea_current:
++        return [
++            "Inspect captures, normalize the input, then store the current idea as idea.md.",
++            "Discuss the idea against the source tree before creating a planning handoff.",
++        ]
++    if not assessment.review_current or assessment.source_status == "stale":
++        return ["Review the current idea against the current source and update review.md."]
++    if not assessment.handoff_current:
++        return ["Build or update the planning handoff draft from the current review."]
++    if not assessment.approval_current:
++        return ["Show the current handoff draft and explicitly approve it."]
++    return ["The concept is ready for downstream planning."]
++
++
++def _context_payload(
++    paths: Paths,
++    concept_id: str,
++    assessment: ConceptAssessment,
++) -> dict[str, Any]:
+     concept_dir = paths.concept_dir(concept_id)
+     artifacts: dict[str, str | None] = {}
+-    for name in ("idea", "review", "prompt-draft", "prompt"):
++    for name in _ARTIFACTS:
+         path = artifact_path(paths, concept_id, name)
+         artifacts[name] = str(path) if path.is_file() else None
+     return {
++        "schema_version": 1,
+         "project_root": str(paths.project_root),
+         "source_revision": git_revision(paths.project_root),
+         "concept_id": concept_id,
+-        "state": concept_state(concept_dir),
+-        "prompt_status": _prompt_status(concept_dir),
++        "state": assessment.stage,
++        "stage": assessment.stage,
++        "ready_for_planning": assessment.ready_for_planning,
++        "blockers": list(assessment.blockers),
++        "warnings": list(assessment.warnings),
++        "source_status": assessment.source_status,
++        "lineage": {
++            "idea_current": assessment.idea_current,
++            "review_current": assessment.review_current,
++            "handoff_current": assessment.handoff_current,
++            "approval_current": assessment.approval_current,
++        },
++        "concept_status": _concept_status(concept_dir, assessment),
+         "concept_dir": str(concept_dir),
+         "captures": [str(path) for path in list_captures(paths, concept_id)],
+         "artifacts": artifacts,
+-        "next_actions": _next_actions(concept_dir),
++        "next_actions": _next_actions(assessment),
+     }
+
+
++def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
++    concept_id = select_concept(paths, selector)
++    assessment = assess_concept(paths, concept_id)
++    return _context_payload(paths, concept_id, assessment)
++
++
+ def build_dossier(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+-    context = build_context(paths, selector)
+-    concept_id = context["concept_id"]
++    concept_id = select_concept(paths, selector)
++    assessment = assess_concept(paths, concept_id)
++    context = _context_payload(paths, concept_id, assessment)
+     concept_dir = paths.concept_dir(concept_id)
+     meta = concept_meta(paths, concept_id)
+     current_head = git_revision(paths.project_root)
+     review_revision = meta.get("review_source_revision")
+-    if review_revision is None or current_head is None:
+-        drift_status = "unknown"
+-    elif review_revision == current_head:
+-        drift_status = "ok"
+-    else:
+-        drift_status = "stale"
+
+     artifacts: dict[str, dict[str, Any]] = {}
+-    for name in ("idea", "review", "prompt-draft", "prompt"):
++    for name in _ARTIFACTS:
+         path = artifact_path(paths, concept_id, name)
+         if path.is_file():
+             stat = path.stat()
+@@ -90,25 +238,7 @@ def build_dossier(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+         "drift": {
+             "review_source_revision": review_revision,
+             "current_head": current_head,
+-            "status": drift_status,
++            "status": assessment.source_status,
+         },
+         "excerpts": extract_excerpts(concept_dir),
+     }
+-
+-
+-def _next_actions(concept_dir: Path) -> list[str]:
+-    if not (concept_dir / "idea.md").is_file():
+-        return [
+-            "Inspect any temporary captures, transcribe handwriting, convert diagrams to ASCII, then write idea.md.",
+-            "Discuss the idea against the source tree before creating a plan.",
+-        ]
+-    if not (concept_dir / "review.md").is_file():
+-        return [
+-            "Inspect relevant source code and discuss alternatives with the user.",
+-            "Distill conclusions into review.md when the discussion is mature.",
+-        ]
+-    if not (concept_dir / "prompt.draft.md").is_file():
+-        return ["Build a downstream planning prompt as prompt.draft.md for human review."]
+-    if not (concept_dir / "prompt.md").is_file():
+-        return ["Review/edit prompt.draft.md and explicitly approve it."]
+-    return ["The concept has an approved prompt and is ready for downstream planning."]
+diff --git a/conceptledger/excerpts.py b/conceptledger/excerpts.py
+index e9bc07f..1448433 100644
+--- a/conceptledger/excerpts.py
++++ b/conceptledger/excerpts.py
+@@ -15,18 +15,18 @@ _REVIEW_SUMMARY_HEADINGS = {
+ def extract_excerpts(concept_dir: Path) -> dict[str, str | None]:
+     review_path = concept_dir / "review.md"
+     idea = _idea_excerpt(concept_dir / "idea.md")
+-    draft_title = _title_excerpt(concept_dir / "prompt.draft.md")
+-    prompt_title = _title_excerpt(concept_dir / "prompt.md")
++    draft_title = _title_excerpt(concept_dir / "concept.draft.md")
++    concept_title = _title_excerpt(concept_dir / "concept.md")
+     return {
+         "idea": idea,
+         "review": _review_excerpt(review_path),
+-        "prompt-draft": draft_title,
+-        "prompt": prompt_title,
++        "concept-draft": draft_title,
++        "concept": concept_title,
+         "idea_summary": idea,
+         "review_summary": _review_summary(review_path),
+         "open_questions": _open_questions(review_path),
+-        "prompt_draft_title": _semantic_title(draft_title),
+-        "prompt_title": _semantic_title(prompt_title),
++        "concept_draft_title": _semantic_title(draft_title),
++        "concept_title": _semantic_title(concept_title),
+     }
+
+
+diff --git a/conceptledger/export.py b/conceptledger/export.py
+index a55a419..e33af76 100644
+--- a/conceptledger/export.py
++++ b/conceptledger/export.py
+@@ -6,8 +6,8 @@ from typing import Any
+ _ARTIFACT_TITLES = {
+     "idea": "Idea",
+     "review": "Review",
+-    "prompt-draft": "Prompt Draft",
+-    "prompt": "Approved Prompt",
++    "concept-draft": "Concept Draft",
++    "concept": "Approved Concept",
+ }
+
+
+@@ -19,7 +19,10 @@ def export_dossier(dossier: dict[str, Any]) -> str:
+             f"- ID: `{dossier['id']}`\n"
+             f"- State: {dossier['state']}\n"
+             f"- Created: {dossier['created_at'] or 'unknown'}\n"
+-            f"- Updated: {dossier['updated_at'] or 'unknown'}"
++            f"- Updated: {dossier['updated_at'] or 'unknown'}\n"
++            f"- Ready for planning: {'yes' if dossier.get('ready_for_planning') else 'no'}\n"
++            f"- Blockers: {', '.join(dossier.get('blockers', [])) or 'none'}\n"
++            f"- Warnings: {', '.join(dossier.get('warnings', [])) or 'none'}"
+         )
+     ]
+     for name, section_title in _ARTIFACT_TITLES.items():
+diff --git a/conceptledger/models.py b/conceptledger/models.py
+index 5adba03..28566cb 100644
+--- a/conceptledger/models.py
++++ b/conceptledger/models.py
+@@ -34,3 +34,16 @@ class ConceptSummary:
+     state: str
+     path: Path
+     updated_at: str | None = None
++
++
++@dataclass(frozen=True)
++class ConceptAssessment:
++    stage: str
++    ready_for_planning: bool
++    blockers: tuple[str, ...]
++    warnings: tuple[str, ...]
++    idea_current: bool
++    review_current: bool
++    handoff_current: bool
++    approval_current: bool
++    source_status: str
+diff --git a/conceptledger/project.py b/conceptledger/project.py
+index 835ad6d..cbaff28 100644
+--- a/conceptledger/project.py
++++ b/conceptledger/project.py
+@@ -5,13 +5,8 @@ from collections.abc import Mapping
+ from pathlib import Path
+
+ from ledgercore import (
+-    initialize_config_binding,
+-    initialize_external_store,
+-    initialize_storage_binding,
+     load_ledger_project,
+     resolve_ledger_layout,
+-    validate_external_store,
+-    validate_storage_binding,
+     write_ledger_manifest,
+ )
+ from ledgercore.config import LedgerProjectLocator
+@@ -21,7 +16,16 @@ from ledgercore.manifest import (
+     LedgerRegistration,
+     MountDefinition,
+ )
++from ledgercore.storage_binding import (
++    initialize_config_binding,
++    initialize_external_store,
++    initialize_storage_binding,
++    validate_external_store,
++    validate_storage_binding,
++)
+ from ledgercore.tomlio import read_ledger_manifest
++from tomlkit import parse
++from tomlkit.exceptions import TOMLKitError
+
+ from conceptledger.errors import ConceptledgerError, NotInitializedError
+ from conceptledger.models import Paths
+@@ -85,6 +89,19 @@ def _validate_existing_registration(
+         raise ConceptledgerError("conceptledger work mount must use cache storage")
+
+
++def _validate_concept_config(path: Path) -> None:
++    try:
++        config = parse(path.read_text(encoding="utf-8"))
++    except (OSError, UnicodeError, TOMLKitError) as exc:
++        raise ConceptledgerError(f"invalid Conceptledger config at {path}: {exc}") from exc
++    for key in ("schema_version", "concept_schema_version"):
++        version = config.get(key)
++        if not isinstance(version, int) or isinstance(version, bool) or version != 1:
++            raise ConceptledgerError(
++                f"unsupported {key} {version!r} in Conceptledger config at {path}"
++            )
++
++
+ def init_project(project_root: Path, *, external_root: str = DEFAULT_EXTERNAL_ROOT) -> Paths:
+     root = project_root.resolve(strict=False)
+     manifest_path = root / ".ledger" / "ledger.toml"
+@@ -119,6 +136,7 @@ def init_project(project_root: Path, *, external_root: str = DEFAULT_EXTERNAL_RO
+     if not config_path.exists():
+         config_path.write_text(CONFIG_TEXT, encoding="utf-8")
+
++    _validate_concept_config(config_path)
+     try:
+         loaded = load_ledger_project(root)
+         layout = resolve_ledger_layout(
+@@ -143,9 +161,11 @@ def init_project(project_root: Path, *, external_root: str = DEFAULT_EXTERNAL_RO
+     except LedgerCoreError as exc:
+         raise ConceptledgerError(str(exc)) from exc
+
++    config_path = layout.tool_config_path or config_path
++    _validate_concept_config(config_path)
+     return Paths(
+         project_root=root,
+-        config_path=layout.tool_config_path or config_path,
++        config_path=config_path,
+         data_root=data_mount.path,
+         work_root=work_mount.path,
+     )
+@@ -176,10 +196,13 @@ def load_paths(start: Path, *, initialize_work: bool = False) -> Paths:
+             initialize_storage_binding(layout.mounts["work"], require_empty=False)
+     except LedgerCoreError as exc:
+         raise ConceptledgerError(str(exc)) from exc
++    config_path = (
++        layout.tool_config_path or layout.project_root / ".ledger" / TOOL_NAME / "config.toml"
++    )
++    _validate_concept_config(config_path)
+     return Paths(
+         project_root=layout.project_root,
+-        config_path=layout.tool_config_path
+-        or layout.project_root / ".ledger" / TOOL_NAME / "config.toml",
++        config_path=config_path,
+         data_root=layout.mounts["data"].path,
+         work_root=layout.mounts["work"].path,
+     )
+diff --git a/conceptledger/render.py b/conceptledger/render.py
+index 04e86c9..7931689 100644
+--- a/conceptledger/render.py
++++ b/conceptledger/render.py
+@@ -8,7 +8,7 @@ from rich.console import Console
+ from rich.markdown import Markdown
+ from rich.text import Text
+
+-_LIFECYCLE = ("captured", "idea", "reviewed", "prompt-draft", "approved")
++_LIFECYCLE = ("captured", "idea", "reviewed", "concept-draft", "approved")
+ _STATE_ORDER = {state: index for index, state in enumerate(_LIFECYCLE)}
+
+
+@@ -24,6 +24,7 @@ def render_dossier(
+     render_summary(dossier, console)
+     render_review(dossier, console)
+     render_drift(dossier, console)
++    render_readiness(dossier, console)
+     render_planning_state(dossier, console)
+     if details:
+         render_details(dossier, console)
+@@ -74,18 +75,27 @@ def render_drift(dossier: dict[str, Any], console: Console) -> None:
+     console.print(Text(message, style=style))
+
+
++def render_readiness(dossier: dict[str, Any], console: Console) -> None:
++    console.print(Text("Readiness", style="bold"))
++    ready = "yes" if dossier.get("ready_for_planning") else "no"
++    console.print(f"Ready for planning: {ready}")
++    for label, key in (("Blockers", "blockers"), ("Warnings", "warnings")):
++        values = dossier.get(key, [])
++        console.print(f"{label}: {', '.join(values) if values else 'none'}")
++
++
+ def render_planning_state(dossier: dict[str, Any], console: Console) -> None:
+-    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
+-    if prompt_status == "none":
++    concept_status = dossier.get("concept_status", {}).get("status", "none")
++    if concept_status == "none":
+         return
+     console.print(Text("Planning", style="bold"))
+-    if prompt_status == "draft":
+-        console.print("Prompt draft awaiting approval")
+-    elif prompt_status == "approved":
+-        title = dossier["excerpts"].get("prompt_title")
+-        console.print(f"✓ Approved: {title}" if title else "✓ Prompt approved")
+-    elif prompt_status == "draft-changed-after-approval":
+-        console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
++    if concept_status == "draft":
++        console.print("Concept draft awaiting approval")
++    elif concept_status == "approved":
++        title = dossier["excerpts"].get("concept_title")
++        console.print(f"✓ Approved: {title}" if title else "✓ Concept approved")
++    elif concept_status == "draft-changed-after-approval":
++        console.print(Text("! Draft differs from approved concept", style="bold yellow"))
+
+
+ def render_next_action(dossier: dict[str, Any], console: Console) -> None:
+@@ -112,7 +122,7 @@ def render_details(dossier: dict[str, Any], console: Console) -> None:
+     drift = dossier["drift"]
+     console.print(f"Review source revision: {_short_revision(drift.get('review_source_revision'))}")
+     console.print(f"Current HEAD: {_short_revision(drift.get('current_head'))}")
+-    current = _STATE_ORDER.get(dossier.get("state"), -1)
++    current = _STATE_ORDER.get(str(dossier.get("state", "")), -1)
+     lifecycle = " · ".join(
+         f"{'[x]' if index <= current else '[ ]'} {state}" for index, state in enumerate(_LIFECYCLE)
+     )
+@@ -143,17 +153,17 @@ def render_full_artifacts(dossier: dict[str, Any], console: Console) -> None:
+         if path:
+             render_markdown_artifact(name.title(), path, console)
+
+-    approved_path = artifacts["prompt"].get("path")
+-    draft_path = artifacts["prompt-draft"].get("path")
+-    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
++    approved_path = artifacts["concept"].get("path")
++    draft_path = artifacts["concept-draft"].get("path")
++    concept_status = dossier.get("concept_status", {}).get("status", "none")
+     if approved_path:
+-        render_markdown_artifact("Approved prompt", approved_path, console)
+-    if draft_path and prompt_status != "approved":
+-        if prompt_status == "draft-changed-after-approval":
+-            console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
+-            render_markdown_artifact("Changed prompt draft", draft_path, console)
++        render_markdown_artifact("Approved concept", approved_path, console)
++    if draft_path and concept_status != "approved":
++        if concept_status == "draft-changed-after-approval":
++            console.print(Text("! Draft differs from approved concept", style="bold yellow"))
++            render_markdown_artifact("Changed concept draft", draft_path, console)
+         else:
+-            render_markdown_artifact("Prompt draft", draft_path, console)
++            render_markdown_artifact("Concept draft", draft_path, console)
+
+
+ def render_markdown_artifact(title: str, path: str, console: Console) -> None:
+diff --git a/conceptledger/skills/conceptledger/SKILL.md b/conceptledger/skills/conceptledger/SKILL.md
+index d9b8675..54154ef 100644
+--- a/conceptledger/skills/conceptledger/SKILL.md
++++ b/conceptledger/skills/conceptledger/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: conceptledger
+-description: Refine rough software ideas against the current source tree and turn them into reviewed prompts before Planledger.
++description: Refine rough software ideas against the current source tree and turn them into reviewed concepts before Planledger.
+ ---
+
+ # Conceptledger
+@@ -17,7 +17,7 @@ Conceptledger comes before Planledger:
+ rough idea / paper / diagram
+         -> source-aware discussion
+         -> distilled review
+-        -> reviewed prompt
++        -> reviewed concept
+         -> Planledger
+ ```
+
+@@ -31,13 +31,15 @@ Start with the machine-readable lifecycle check:
+ conceptledger status --json
+ ```
+
+-If `state` is `empty`, no concept exists. Ask whether to create one, or run `conceptledger new` when creation is clearly requested. If a concept exists, run:
++`status --json` is authoritative for readiness. Inspect `ready_for_planning`, `blockers`, `warnings`, and `next_actions`; do not infer readiness from `state` alone. If readiness is false, follow `next_actions` and address the listed blockers. If `state` is `empty`, ask whether to create a concept, or run `conceptledger new` when creation is clearly requested.
++
++When a concept exists, inspect its current context:
+
+ ```bash
+ conceptledger context --json
+ ```
+
+-Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and prompt approval status.
++Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and concept approval status.
+
+ ## Temporary captures
+
+@@ -95,18 +97,23 @@ Use this canonical durable structure, leaving a section empty when it has no con
+ # Review: <concept>
+
+ ## Assessment
++
+ Short source-aware conclusion.
+
+ ## Decisions
++
+ - confirmed: decisions explicitly agreed by the user.
+
+ ## Constraints
++
+ - Constraints that downstream planning must preserve.
+
+ ## Open questions
++
+ - Questions that genuinely remain unresolved.
+
+ ## Source evidence
++
+ - Important files, symbols, revisions, or observations.
+ ```
+
+@@ -120,26 +127,26 @@ Mark decision certainty explicitly:
+ Do not promote an agent recommendation to `confirmed` without explicit user agreement. Preserve unresolved choices as `human-decision-required` so downstream planning can ask about them.
+ Conceptledger records the current source Git revision when the review is stored.
+
+-## Build the downstream prompt
++## Build the planning handoff
+
+-Only when the user wants to move toward planning, create a self-contained prompt suitable for Planledger or another planning agent.
++Only when the user wants to move toward planning, create a self-contained concept handoff for Planledger or another planning agent.
+
+-The prompt should communicate the desired outcome, relevant source context, agreed direction, constraints, unresolved questions that should remain explicit, and what the downstream agent is expected to produce. It should not include irrelevant discussion history.
++Include the desired outcome, relevant source context, agreed direction, constraints, unresolved questions that should remain explicit, and the expected downstream output. Exclude irrelevant discussion history.
+
+-Write it as a draft:
++Store it as a draft:
+
+ ```bash
+-conceptledger prompt set --file /tmp/conceptledger-prompt.md
+-conceptledger prompt show --draft
++conceptledger concept set --file /tmp/conceptledger-concept.md
++conceptledger concept show --draft
+ ```
+
+-The user owns approval. Do not run `conceptledger prompt approve` unless the user explicitly asks you to approve/finalize the reviewed draft. The approved path can be obtained with:
++The user owns approval. Do not run `conceptledger concept approve` unless the user explicitly asks you to approve/finalize the reviewed draft. The approved artifact path is:
+
+ ```bash
+-conceptledger prompt path
++conceptledger concept path
+ ```
+
+-That path can then be used as the request input for Planledger.
++After explicit approval, check `conceptledger status --json`. Hand off the approved path only when `ready_for_planning` is true. If it is false, inspect `blockers` and follow `next_actions` instead.
+
+ ## Mutation rule
+
+diff --git a/conceptledger/store.py b/conceptledger/store.py
+index 1eae430..d014260 100644
+--- a/conceptledger/store.py
++++ b/conceptledger/store.py
+@@ -1,11 +1,13 @@
+ from __future__ import annotations
+
++import hashlib
+ import subprocess
+ from pathlib import Path
+ from typing import Any
+
+-from ledgercore import atomic_write_text, utc_now_iso, uuid7
++from ledgercore import atomic_write_text, parse_uuid7, utc_now_iso, uuid7
+ from tomlkit import dumps, parse, table
++from tomlkit.exceptions import TOMLKitError
+
+ from conceptledger.errors import ConceptledgerError, ConceptNotFoundError
+ from conceptledger.models import ConceptSummary, Paths
+@@ -17,9 +19,25 @@ def _meta_path(paths: Paths, concept_id: str) -> Path:
+
+ def _read_meta(path: Path) -> dict[str, Any]:
+     if not path.is_file():
+-        return {}
+-    doc = parse(path.read_text(encoding="utf-8"))
+-    return {str(k): v for k, v in doc.items()}
++        raise ConceptledgerError(f"invalid concept metadata at {path}: file is missing")
++    try:
++        doc = parse(path.read_text(encoding="utf-8"))
++    except (OSError, UnicodeError, TOMLKitError) as exc:
++        raise ConceptledgerError(f"invalid concept metadata at {path}: {exc}") from exc
++    values = {str(key): value for key, value in doc.items()}
++    version = values.get("schema_version")
++    if not isinstance(version, int) or isinstance(version, bool) or version != 1:
++        raise ConceptledgerError(
++            f"unsupported concept metadata schema_version {version!r} at {path}"
++        )
++    concept_id = values.get("id")
++    if not isinstance(concept_id, str) or not _is_concept_id(concept_id):
++        raise ConceptledgerError(f"invalid or missing concept ID in metadata at {path}")
++    if concept_id != path.parent.name:
++        raise ConceptledgerError(
++            f"concept metadata ID {concept_id!r} does not match directory {path.parent.name!r}"
++        )
++    return values
+
+
+ def concept_meta(paths: Paths, concept_id: str) -> dict[str, Any]:
+@@ -29,16 +47,7 @@ def concept_meta(paths: Paths, concept_id: str) -> dict[str, Any]:
+
+ def _write_meta(path: Path, values: dict[str, Any]) -> None:
+     doc = table()
+-    for key in (
+-        "schema_version",
+-        "id",
+-        "title",
+-        "created_at",
+-        "updated_at",
+-        "review_source_revision",
+-        "prompt_approved_at",
+-    ):
+-        value = values.get(key)
++    for key, value in sorted(values.items()):
+         if value is not None:
+             doc.add(key, value)
+     text = dumps(doc)
+@@ -67,12 +76,28 @@ def new_concept(paths: Paths, *, title: str | None = None) -> str:
+     return concept_id
+
+
++def _is_concept_id(value: str) -> bool:
++    if not value.startswith("concept-"):
++        return False
++    uuid_text = value.removeprefix("concept-")
++    try:
++        parsed = parse_uuid7(uuid_text)
++    except ValueError:
++        return False
++    return str(parsed) == uuid_text
++
++
+ def list_concepts(paths: Paths) -> list[ConceptSummary]:
+     if not paths.concepts_root.is_dir():
+         return []
+     items: list[ConceptSummary] = []
+     for entry in paths.concepts_root.iterdir():
+-        if not entry.is_dir() or not entry.name.startswith("concept-"):
++        if (
++            not entry.name.startswith("concept-")
++            or entry.is_symlink()
++            or not entry.is_dir()
++            or not _is_concept_id(entry.name)
++        ):
+             continue
+         meta = _read_meta(entry / "meta.toml")
+         items.append(
+@@ -120,12 +145,10 @@ def select_concept(paths: Paths, selector: str | None) -> str:
+
+
+ def resolve_concept(paths: Paths, selector: str) -> str:
+-    exact = paths.concept_dir(selector)
+-    if exact.is_dir():
++    ids = [item.concept_id for item in list_concepts(paths)]
++    if selector in ids:
+         return selector
+-    matches = [
+-        item.concept_id for item in list_concepts(paths) if item.concept_id.startswith(selector)
+-    ]
++    matches = [concept_id for concept_id in ids if concept_id.startswith(selector)]
+     if len(matches) == 1:
+         return matches[0]
+     if len(matches) > 1:
+@@ -134,10 +157,10 @@ def resolve_concept(paths: Paths, selector: str) -> str:
+
+
+ def concept_state(concept_dir: Path) -> str:
+-    if (concept_dir / "prompt.md").is_file():
++    if (concept_dir / "concept.md").is_file():
+         return "approved"
+-    if (concept_dir / "prompt.draft.md").is_file():
+-        return "prompt-draft"
++    if (concept_dir / "concept.draft.md").is_file():
++        return "concept-draft"
+     if (concept_dir / "review.md").is_file():
+         return "reviewed"
+     if (concept_dir / "idea.md").is_file():
+@@ -149,8 +172,8 @@ def artifact_path(paths: Paths, concept_id: str, artifact: str) -> Path:
+     allowed = {
+         "idea": "idea.md",
+         "review": "review.md",
+-        "prompt-draft": "prompt.draft.md",
+-        "prompt": "prompt.md",
++        "concept-draft": "concept.draft.md",
++        "concept": "concept.md",
+     }
+     try:
+         filename = allowed[artifact]
+@@ -159,6 +182,28 @@ def artifact_path(paths: Paths, concept_id: str, artifact: str) -> Path:
+     return paths.concept_dir(resolve_concept(paths, concept_id)) / filename
+
+
++def _artifact_sha256(path: Path) -> str | None:
++    if not path.is_file():
++        return None
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def _current_review(paths: Paths, concept_id: str, meta: dict[str, Any]) -> bool:
++    idea_hash = _artifact_sha256(artifact_path(paths, concept_id, "idea"))
++    review_hash = _artifact_sha256(artifact_path(paths, concept_id, "review"))
++    if idea_hash is None or review_hash is None:
++        return False
++    if (
++        meta.get("idea_sha256") != idea_hash
++        or meta.get("review_sha256") != review_hash
++        or meta.get("review_idea_sha256") != idea_hash
++    ):
++        return False
++    review_revision = meta.get("review_source_revision")
++    current_revision = git_revision(paths.project_root)
++    return not review_revision or not current_revision or review_revision == current_revision
++
++
+ def write_artifact(
+     paths: Paths,
+     concept_id: str,
+@@ -169,32 +214,56 @@ def write_artifact(
+ ) -> Path:
+     cid = resolve_concept(paths, concept_id)
+     path = artifact_path(paths, cid, artifact)
++    meta_path = _meta_path(paths, cid)
++    meta = _read_meta(meta_path)
++
++    if artifact == "review" and not artifact_path(paths, cid, "idea").is_file():
++        raise ConceptledgerError("idea.md does not exist")
++    if artifact == "concept-draft" and not _current_review(paths, cid, meta):
++        raise ConceptledgerError("a current review is required before writing concept.draft.md")
++
+     if not content.endswith("\n"):
+         content += "\n"
+     atomic_write_text(path, content)
+
+-    meta_path = _meta_path(paths, cid)
+-    meta = _read_meta(meta_path)
++    artifact_hash = _artifact_sha256(path)
+     meta["updated_at"] = utc_now_iso()
+-    if record_revision:
+-        revision = git_revision(paths.project_root)
+-        if revision:
+-            meta["review_source_revision"] = revision
++    if artifact == "idea":
++        meta["idea_sha256"] = artifact_hash
++    elif artifact == "review":
++        meta["review_sha256"] = artifact_hash
++        meta["review_idea_sha256"] = _artifact_sha256(artifact_path(paths, cid, "idea"))
++        if record_revision:
++            meta["review_source_revision"] = git_revision(paths.project_root)
++    elif artifact == "concept-draft":
++        meta["handoff_draft_sha256"] = artifact_hash
++        meta["handoff_review_sha256"] = _artifact_sha256(artifact_path(paths, cid, "review"))
+     _write_meta(meta_path, meta)
+     return path
+
+
+-def approve_prompt(paths: Paths, concept_id: str) -> Path:
++def approve_concept(paths: Paths, concept_id: str) -> Path:
+     cid = resolve_concept(paths, concept_id)
+-    draft = artifact_path(paths, cid, "prompt-draft")
++    draft = artifact_path(paths, cid, "concept-draft")
+     if not draft.is_file():
+-        raise ConceptledgerError("prompt.draft.md does not exist")
+-    final = artifact_path(paths, cid, "prompt")
+-    atomic_write_text(final, draft.read_text(encoding="utf-8"))
++        raise ConceptledgerError("concept.draft.md does not exist")
+     meta_path = _meta_path(paths, cid)
+     meta = _read_meta(meta_path)
++    if not _current_review(paths, cid, meta):
++        raise ConceptledgerError("a current review is required for approval")
++    draft_hash = _artifact_sha256(draft)
++    review_hash = _artifact_sha256(artifact_path(paths, cid, "review"))
++    if (
++        meta.get("handoff_draft_sha256") != draft_hash
++        or meta.get("handoff_review_sha256") != review_hash
++    ):
++        raise ConceptledgerError("concept.draft.md is stale; update it before approval")
++
++    final = artifact_path(paths, cid, "concept")
++    atomic_write_text(final, draft.read_text(encoding="utf-8"))
+     meta["updated_at"] = utc_now_iso()
+-    meta["prompt_approved_at"] = utc_now_iso()
++    meta["approved_handoff_sha256"] = _artifact_sha256(final)
++    meta["approved_at"] = utc_now_iso()
+     _write_meta(meta_path, meta)
+     return final
+
+diff --git a/docs/agents.md b/docs/agents.md
+new file mode 100644
+index 0000000..bc522fe
+--- /dev/null
++++ b/docs/agents.md
+@@ -0,0 +1,55 @@
++# Coding-agent contract
++
++Conceptledger is a durable artifact store and workflow boundary. A coding agent uses the CLI while inspecting the actual source checkout. Conceptledger itself does not call an LLM.
++
++## Recommended sequence
++
++1. Run `conceptledger status --json`.
++2. Read `ready_for_planning`, `blockers`, `warnings`, and `next_actions`. Do not infer readiness from `state == "approved"`.
++3. If readiness is false, follow `next_actions` and address the listed blockers.
++4. Run `conceptledger context --json` to locate the project, concept, captures, and artifacts.
++5. Inspect the current source tree directly from the source checkout.
++6. Normalize user input into `idea.md`, preserving uncertainties and user decisions.
++7. Review relevant code, tests, architecture, configuration, and local history.
++8. Store durable review conclusions in `review.md`. Do not store a chat transcript.
++9. When planning is requested, create `concept.draft.md` and show it to the user.
++10. Approve only after explicit user authorization.
++11. Verify `ready_for_planning == true` before handing the approved path to Planledger.
++
++## Human ownership
++
++The user owns decisions, decision certainty, and approval. Use `confirmed` only for decisions the user explicitly agreed to. Keep tentative choices `provisional`; record delegated implementation choices as `implementation-discretion`; preserve unresolved choices as `human-decision-required`. Do not silently decide open product or scope questions.
++
++Do not create a detailed implementation plan while Conceptledger is still refining a concept. Do not directly edit files in the resolved external data mount during normal operation. Use Conceptledger CLI commands for durable mutations.
++
++## Machine contract
++
++JSON is versioned with `schema_version: 1`. Status, context, and dossier data expose readiness through:
++
++- `ready_for_planning`: whether current lineage and source review permit a Planledger handoff.
++- `blockers`: stable codes explaining why the concept is not ready.
++- `warnings`: non-blocking conditions, such as an unknown source revision.
++- `next_actions`: suggested operations derived from the assessment.
++
++A stale artifact remains available for recovery, but it does not satisfy readiness. Re-review, rebuild, or re-approval as directed by `next_actions`. Expected errors in JSON mode have this shape:
++
++```json
++{
++  "schema_version": 1,
++  "error": {
++    "code": "concept-not-found",
++    "message": "concept not found: selector"
++  }
++}
++```
++
++## Install the packaged skill
++
++The skill is available from the installed package:
++
++```bash
++conceptledger skill show > /path/to/skills/conceptledger/SKILL.md
++conceptledger skill path
++```
++
++The repository keeps the canonical source at `skills/conceptledger/SKILL.md` and includes an identical packaged copy.
+diff --git a/docs/cli.md b/docs/cli.md
+new file mode 100644
+index 0000000..9a3c5cf
+--- /dev/null
++++ b/docs/cli.md
+@@ -0,0 +1,54 @@
++# Command-line reference
++
++Run commands from the registered source project checkout. Use `conceptledger --help` or `conceptledger GROUP --help` for live options. Selectors are full concept IDs or unique concept-ID prefixes. Filesystem paths are not selectors.
++
++Global `--json` precedes a command and applies to `list`, `status`, `view`, and `context`. `status` and `context` also accept a command-local `--json` option. JSON responses use `schema_version: 1`; expected Conceptledger errors use an object containing `schema_version` and an `error` with `code` and `message`.
++
++## Project and concept commands
++
++| Command                                                      | Purpose                                                                                                                     |
++| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
++| `conceptledger --version`                                    | Print the installed version.                                                                                                |
++| `conceptledger init [--external-root PATH]`                  | Register Conceptledger in the current Ledgercore project. The default external root is `../ledger`.                         |
++| `conceptledger new [TITLE]`                                  | Create and activate a concept.                                                                                              |
++| `conceptledger use CONCEPT`                                  | Select the active concept for this checkout. Accepts a full ID or unique prefix.                                            |
++| `conceptledger list`                                         | List durable concepts. `--json` returns an object with `schema_version` and a `concepts` array.                             |
++| `conceptledger status [CONCEPT] [--json]`                    | Show lifecycle, readiness, blockers, warnings, and next actions. Human status gives a creation hint when no concepts exist. |
++| `conceptledger context [CONCEPT] [--json]`                   | Emit the agent handoff payload, including capture and artifact paths.                                                       |
++| `conceptledger view [CONCEPT] [--details] [--full] [--json]` | Render a human-facing dossier, add diagnostic metadata, show full artifacts, or emit JSON.                                  |
++| `conceptledger export [CONCEPT] [--file FILE]`               | Export a portable Markdown dossier to stdout or a file.                                                                     |
++
++The default human view omits absolute storage paths. `view --details` includes diagnostic paths and artifact metadata. The JSON dossier includes machine-readable paths.
++
++## Artifact commands
++
++| Command                                                | Purpose                                                                                                                             |
++| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
++| `conceptledger idea set --file FILE [--concept ID]`    | Store the normalized `idea.md`.                                                                                                     |
++| `conceptledger idea show [--concept ID]`               | Print `idea.md`.                                                                                                                    |
++| `conceptledger review set --file FILE [--concept ID]`  | Store `review.md` and record the source Git revision when available.                                                                |
++| `conceptledger review show [--concept ID]`             | Print `review.md`.                                                                                                                  |
++| `conceptledger concept set --file FILE [--concept ID]` | Store `concept.draft.md`. A current review is required.                                                                             |
++| `conceptledger concept show [--draft] [--concept ID]`  | Print the approved `concept.md`, or the draft with `--draft`.                                                                       |
++| `conceptledger concept path [--draft] [--concept ID]`  | Print the existing approved or draft artifact path. Missing files are errors.                                                       |
++| `conceptledger concept approve [--yes] [--concept ID]` | Show the draft and request explicit confirmation. `--yes` skips the prompt and must be used only after explicit user authorization. |
++
++## Capture commands
++
++| Command                                                    | Purpose                                                                                |
++| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
++| `conceptledger capture add IMAGE... [--concept ID]`        | Import one or more local images into checkout-scoped temporary storage.                |
++| `conceptledger capture camera [--concept ID] [--camera N]` | Capture from a Termux:API camera where supported.                                      |
++| `conceptledger capture list [--concept ID]`                | Print the temporary capture paths.                                                     |
++| `conceptledger capture clear [--concept ID] [--yes]`       | Delete captures after the user verifies the transcription. `--yes` skips confirmation. |
++
++## Skill commands
++
++| Command                    | Purpose                                       |
++| -------------------------- | --------------------------------------------- |
++| `conceptledger skill show` | Print the packaged Conceptledger agent skill. |
++| `conceptledger skill path` | Print the installed skill file path.          |
++
++## Lifecycle notes
++
++A successful write does not necessarily mean the concept is ready. `ready_for_planning`, `blockers`, `warnings`, and `next_actions` are the authoritative readiness fields. See [Concepts and readiness](concepts.md) and [Coding agents](agents.md).
+diff --git a/docs/concepts.md b/docs/concepts.md
+new file mode 100644
+index 0000000..18450b3
+--- /dev/null
++++ b/docs/concepts.md
+@@ -0,0 +1,98 @@
++# Concepts and readiness
++
++A **concept** is a durable, source-aware description of a problem and its desired outcome, prepared for a human-approved handoff to Planledger. Conceptledger stores the artifacts and their lineage. It does not create an implementation plan.
++
++## Artifact lifecycle
++
++The current lifecycle artifacts are:
++
++| Stage           | Artifact           | Meaning                                           |
++| --------------- | ------------------ | ------------------------------------------------- |
++| `captured`      | local captures     | Temporary notes or images may exist.              |
++| `idea`          | `idea.md`          | Normalized idea text.                             |
++| `reviewed`      | `review.md`        | Durable conclusions from source-aware discussion. |
++| `concept-draft` | `concept.draft.md` | Planning handoff awaiting explicit approval.      |
++| `approved`      | `concept.md`       | Approved handoff artifact.                        |
++
++Stages are contiguous. A downstream artifact is current only when its recorded upstream SHA-256 values match the current artifacts. Editing an idea invalidates its review lineage. Editing a review invalidates its handoff lineage. Editing the draft after approval invalidates approval lineage. Stale artifacts are retained so the user can recover by re-reviewing, rebuilding, or re-approving.
++
++## Stage is not readiness
++
++The `stage` describes the furthest current contiguous artifact. `ready_for_planning` is a stricter invariant. Readiness requires a current idea, current review, current concept draft, current approval, and no known source drift since review.
++
++A known source revision mismatch is a blocker. An unavailable source revision is a warning, not a blocker. Therefore an `approved` stage does not by itself prove the concept is ready for Planledger.
++
++Machine-readable status, context, and view output include `ready_for_planning`, `blockers`, `warnings`, and `next_actions`. Use those fields rather than inferring readiness from filenames or stage names. `schema_version` is currently `1`.
++
++Examples of blocker codes include:
++
++- `idea-missing`
++- `review-missing`
++- `review-stale-after-idea-change`
++- `source-changed-since-review`
++- `planning-handoff-missing`
++- `handoff-stale-after-review-change`
++- `approval-missing`
++- `approved-handoff-stale`
++
++Warnings include `source-revision-unknown` when the source review cannot be tied to a known Git revision.
++
++## Decision certainty
++
++Use these labels in durable review and concept text:
++
++- `confirmed`: the user explicitly agreed to the decision.
++- `provisional`: a recommendation or tentative direction that is not settled.
++- `implementation-discretion`: an implementation choice delegated within stated constraints.
++- `human-decision-required`: a product or scope choice that needs the user's decision.
++
++Do not promote a recommendation to `confirmed` without explicit agreement. Unresolved `human-decision-required` items normally prevent final approval. Do not silently convert them to implementation discretion.
++
++## Suggested concept structure
++
++```markdown
++# Concept: <title>
++
++## Problem
++
++What problem exists and why it matters.
++
++## Desired outcome
++
++What should be true after a successful implementation.
++
++## Scope
++
++### In scope
++
++- ...
++
++### Out of scope
++
++- ...
++
++## Current-system context
++
++Source-aware observations that materially affect the concept.
++
++## Decisions
++
++- confirmed: ...
++- implementation-discretion: ...
++
++## Constraints
++
++- ...
++
++## Open questions
++
++- human-decision-required: ...
++
++## Source evidence
++
++- Relevant paths, symbols, and revisions.
++
++## Planning handoff
++
++What Planledger should plan, without prescribing the detailed plan.
++```
+diff --git a/docs/getting-started.md b/docs/getting-started.md
+new file mode 100644
+index 0000000..524d0cc
+--- /dev/null
++++ b/docs/getting-started.md
+@@ -0,0 +1,90 @@
++# Getting started
++
++## Requirements and installation
++
++Conceptledger supports Python 3.10 through 3.13. Install the published package with:
++
++```bash
++python -m pip install conceptledger
++conceptledger --version
++```
++
++The `conceptledger` command must be available on `PATH`.
++
++## Initialize a source project
++
++Create or clone a private sibling ledger repository, then initialize Conceptledger from the source project:
++
++```bash
++cd ~/src/myproject
++conceptledger init
++```
++
++By default, durable data is stored under `../ledger`. Use `conceptledger init --external-root PATH` to select another project-relative external store root. Initialization registers Conceptledger with Ledgercore. It does not initialize, commit, or push Git repositories.
++
++Create and activate a concept:
++
++```bash
++conceptledger new "Improve the service boundary"
++conceptledger status
++```
++
++When no concepts exist, human status explains how to create one. Machine status is available with `conceptledger status --json`.
++
++## Normalize a typed idea
++
++A coding agent uses the skill and the current source checkout to clarify the idea and produce a normalized artifact. Conceptledger does not call a model to generate this content.
++
++```bash
++conceptledger idea set --file /tmp/idea.md
++conceptledger idea show
++```
++
++The idea should preserve the desired outcome, constraints, and any unresolved points without adding claims the user has not confirmed.
++
++## Review against the source
++
++Inspect relevant code, tests, configuration, and local history from the source checkout. Then store durable conclusions rather than a chat transcript:
++
++```bash
++conceptledger review set --file /tmp/review.md
++conceptledger review show
++```
++
++A review records the source Git revision when one is available. The concept is not ready if the idea or review is stale or required downstream artifacts are missing.
++
++## Prepare a planning handoff
++
++When the user wants to move toward planning, create a self-contained concept handoff:
++
++```bash
++conceptledger concept set --file /tmp/concept.md
++conceptledger concept show --draft
++```
++
++Approval is a separate human-visible action. Do not approve unless the user explicitly authorizes it. After approval, inspect readiness and obtain the artifact path:
++
++```bash
++conceptledger concept approve
++conceptledger status --json
++conceptledger concept path
++```
++
++Hand the approved path to Planledger only when `ready_for_planning` is true. If it is false, inspect `blockers` and follow `next_actions`.
++
++## Work with images
++
++Import an existing image with:
++
++```bash
++conceptledger capture add ~/Pictures/notes.jpg
++conceptledger capture list
++```
++
++On Termux with Termux:API, capture from the camera with `conceptledger capture camera`. A vision-capable coding agent can transcribe handwriting and represent diagrams as ASCII. The user should verify the transcription before captures are deleted.
++
++```bash
++conceptledger capture clear
++```
++
++See [Workflow](workflow.md) for the typed, imported-image, and camera paths.
+diff --git a/docs/index.md b/docs/index.md
+new file mode 100644
+index 0000000..6045cc1
+--- /dev/null
++++ b/docs/index.md
+@@ -0,0 +1,29 @@
++# Conceptledger
++
++Conceptledger turns rough software ideas into reviewed concepts that are ready for planning.
++
++```text
++rough idea / note / image / drawing
++  -> Conceptledger
++  -> reviewed concept
++  -> Planledger
++  -> plan
++  -> Taskledger
++  -> tasks
++```
++
++Use Conceptledger when you are not ready to make an implementation plan. A coding agent can normalize the input, inspect the current source, challenge assumptions, record durable decisions and constraints, and prepare a human-approved handoff for planning. Conceptledger does not implement the plan, own tasks, or call an LLM.
++
++```{toctree}
++:maxdepth: 2
++:caption: User guide
++
++getting-started
++concepts
++workflow
++cli
++agents
++storage
++troubleshooting
++release
++```
+diff --git a/docs/release.md b/docs/release.md
+new file mode 100644
+index 0000000..5538a6d
+--- /dev/null
++++ b/docs/release.md
+@@ -0,0 +1,61 @@
++# Release guide
++
++This page is for maintainers. Do not tag or publish a release until the applicable gates pass in a clean development environment.
++
++Install the release gates with:
++
++```bash
++python -m pip install -e ".[dev,docs,release]"
++```
++
++## Tests
++
++Run the test suite and ensure it covers safe selector resolution, path traversal and symlink rejection, unique prefixes, missing and orphaned upstream artifacts, SHA-256 lineage invalidation, source drift, re-approval, missing artifact paths, metadata errors, JSON contracts, and synchronized skill copies.
++
++```bash
++pytest
++```
++
++## Static checks
++
++```bash
++ruff check .
++mypy conceptledger
++python -m compileall -q conceptledger
++```
++
++## Documentation
++
++Warnings fail the documentation build:
++
++```bash
++python -m sphinx -W -b html docs docs/_build/html
++```
++
++## Build and validate distributions
++
++```bash
++python -m build
++python -m twine check dist/*
++```
++
++Review wheel and source distribution contents, including the Apache-2.0 license and packaged `SKILL.md`. Confirm project URLs and README links, and verify that the PyPI long description renders.
++
++## Clean-wheel smoke test
++
++Install the built wheel in a clean virtual environment outside the checkout. Do not let the source tree satisfy imports:
++
++```bash
++python -m venv /tmp/conceptledger-smoke
++/tmp/conceptledger-smoke/bin/pip install dist/conceptledger-*.whl
++/tmp/conceptledger-smoke/bin/conceptledger --version
++/tmp/conceptledger-smoke/bin/conceptledger --help
++```
++
++In a temporary source Git project with a temporary external ledger, exercise initialization, concept creation, idea and review writes, draft creation, explicit approval, JSON status, human view, Markdown export, and `skill show` / `skill path`. Verify final `ready_for_planning` is true.
++
++## Compatibility matrix
++
++The package advertises Python 3.10 through 3.13. CI should test all four versions and the lowest supported Ledgercore 0.6.x version plus the newest available 0.6.x version. The declared dependency range is `ledgercore>=0.6.0,<0.7.0`.
++
++Publishing and tagging are separate release actions. Passing these checks does not publish or tag the package.
+diff --git a/docs/storage.md b/docs/storage.md
+new file mode 100644
+index 0000000..80084b8
+--- /dev/null
++++ b/docs/storage.md
+@@ -0,0 +1,40 @@
++# Storage
++
++Conceptledger uses Ledgercore for project registration, mount resolution, and storage bindings. The project manifest declares two mounts:
++
++```toml
++[ledgers.conceptledger.mounts.data]
++storage = "external"
++root = "../ledger"
++
++[ledgers.conceptledger.mounts.work]
++storage = "cache"
++```
++
++The default data mount points to the sibling `../ledger` repository. The work mount is checkout-local cache data. Both paths are resolved by Ledgercore; use `conceptledger init --external-root PATH` to select a different project-relative external root.
++
++## Durable concept data
++
++Durable records live below the Conceptledger data mount, scoped to the Ledgercore project UUID:
++
++```text
++<external-root>/conceptledger/<project-uuid>/data/concepts/
++└── concept-<uuidv7>/
++    ├── meta.toml
++    ├── idea.md
++    ├── review.md
++    ├── concept.draft.md
++    └── concept.md
++```
++
++`meta.toml` contains the concept identifier, timestamps, supported schema version, artifact SHA-256 values, lineage hashes, and the recorded review source revision when available. The current program validates metadata before using it and preserves unknown fields when rewriting supported records.
++
++## Checkout-local work and captures
++
++The work mount holds checkout-specific state such as the active concept selector and temporary image captures. Captures are useful inputs for transcription, not durable concept history. Keep them until the user has verified the normalized idea and ASCII diagram, then remove them with `conceptledger capture clear`.
++
++## Git and privacy boundary
++
++The external data mount can be a private sibling Git repository and may contain records for multiple source projects. Conceptledger does not automatically commit or push either the source code or ledger data. It also does not archive images as durable concept artifacts.
++
++The source Git revision is recorded when a review is stored, when available. A known later HEAD change blocks readiness. An unavailable revision is reported as a warning.
+diff --git a/docs/troubleshooting.md b/docs/troubleshooting.md
+new file mode 100644
+index 0000000..0cbb2b9
+--- /dev/null
++++ b/docs/troubleshooting.md
+@@ -0,0 +1,37 @@
++# Troubleshooting
++
++## Conceptledger is not initialized
++
++Run `conceptledger init` from the source project root. Initialization registers Conceptledger with Ledgercore and creates its project configuration.
++
++## The external store marker is missing or invalid
++
++Confirm the external root in `.ledger/ledger.toml` and that the configured store exists and is a valid Ledgercore external store. Do not create or edit storage markers manually. If the mount was moved, use Ledgercore's supported migration or binding tools before retrying Conceptledger.
++
++## Storage binding does not match
++
++The registered data and work mounts must resolve to their expected storage roots. Review the project manifest and local overrides. Use Ledgercore migration or binding tooling to move storage; do not copy files into a guessed path.
++
++## No concepts exist
++
++Run `conceptledger new "Title"` when a concept should be created. Human `status` reports this as an actionable empty state. JSON status uses `state: "empty"`, blocker `concept-missing`, and a create action.
++
++## A selector is ambiguous or not found
++
++Use the full concept ID or a unique ID prefix. Filesystem paths are not valid selectors. `conceptledger list` shows the IDs available in the current project.
++
++## Camera capture is unavailable
++
++`conceptledger capture camera` requires Termux and Termux:API. On other platforms, capture an image separately and import it with `conceptledger capture add PATH`.
++
++## A review or handoff is stale
++
++Inspect `conceptledger status --json` or `conceptledger context --json`. Follow `blockers` and `next_actions`. An idea change requires a new review. A review change requires rebuilding the concept draft. A draft change after approval requires approval again. Existing artifacts are retained for recovery.
++
++## Source revision is unavailable
++
++A review can still be stored when Git is unavailable, but Conceptledger reports `source-revision-unknown` as a warning. Run from a Git checkout and store a new review when source freshness needs to be established.
++
++## Metadata is corrupt or uses a newer schema
++
++Conceptledger reports malformed or unsupported metadata as a clean Conceptledger error and does not silently rewrite an unknown schema. Restore a valid backup or use the appropriate migration tooling; do not hand-edit the external data mount during normal operation.
+diff --git a/docs/workflow.md b/docs/workflow.md
+new file mode 100644
+index 0000000..1b4cf23
+--- /dev/null
++++ b/docs/workflow.md
+@@ -0,0 +1,48 @@
++# Workflow
++
++Conceptledger supports typed ideas, imported images or drawings, and camera captures. In every path, the coding agent inspects the actual source checkout and the user remains responsible for confirming decisions and authorizing approval.
++
++## Typed or chat idea
++
++```text
++new
++-> agent normalizes the idea into idea.md
++-> source-aware discussion
++-> review.md
++-> concept.draft.md
++-> explicit approval
++```
++
++Create a concept with `conceptledger new "Title"`. The agent can help turn the conversation into a concise `idea.md`, then inspect code, tests, architecture, and configuration before writing `review.md`. When the user wants to plan, the agent creates and shows `concept.draft.md`. The user must explicitly authorize `concept approve`.
++
++## Existing image or drawing
++
++```text
++new
++-> capture add IMAGE
++-> vision-capable agent transcribes the capture
++-> idea.md plus ASCII diagram
++-> source-aware review
++-> concept handoff
++-> user verifies transcription
++-> capture clear
++```
++
++Import an image using `conceptledger capture add PATH`. A vision-capable agent should preserve handwriting, headings, lists, annotations, and diagram direction. Represent diagrams as readable monospaced ASCII. Mark ambiguity instead of inventing details, then discuss material uncertainty with the user.
++
++Captures are temporary, checkout-scoped inputs. Do not clear them until the user has verified the transcription and diagram interpretation. The normalized `idea.md` is the durable record.
++
++## Termux camera
++
++On Termux with Termux:API, use:
++
++```bash
++conceptledger new "Improve service boundaries"
++conceptledger capture camera
++```
++
++Continue with the same transcription, verification, source review, and handoff flow. Camera capture is not available on ordinary desktop platforms; use `capture add` to import an image there.
++
++## Approval and handoff
++
++Approval is a separate mutation. Do not run `conceptledger concept approve` without explicit user authorization. After approval, run `conceptledger status --json`. Hand off the path from `conceptledger concept path` only when `ready_for_planning` is true. Otherwise inspect `blockers` and follow `next_actions`.
+diff --git a/pyproject.toml b/pyproject.toml
+index 4599df0..3947ea6 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -1,5 +1,5 @@
+ [build-system]
+-requires = ["setuptools>=69", "wheel", "setuptools_scm[toml]>=8.0"]
++requires = ["setuptools>=77", "wheel", "setuptools_scm[toml]>=8.0"]
+ build-backend = "setuptools.build_meta"
+
+ [project]
+@@ -44,10 +44,18 @@ Issues = "https://github.com/ledgerwerk/conceptledger/issues"
+
+ [project.optional-dependencies]
+ dev = [
+-    "build",
+     "mypy",
+     "pytest>=8",
+     "ruff",
++]
++docs = [
++    "myst-parser>=2.0.0",
++    "sphinx>=7.0.0",
++    "sphinx-autodoc-typehints>=1.24.0",
++    "sphinx-rtd-theme>=1.3.0",
++]
++release = [
++    "build",
+     "twine",
+ ]
+
+diff --git a/skills/conceptledger/SKILL.md b/skills/conceptledger/SKILL.md
+index b74dc90..54154ef 100644
+--- a/skills/conceptledger/SKILL.md
++++ b/skills/conceptledger/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: conceptledger
+-description: Refine rough software ideas against the current source tree and turn them into reviewed prompts before Planledger.
++description: Refine rough software ideas against the current source tree and turn them into reviewed concepts before Planledger.
+ ---
+
+ # Conceptledger
+@@ -17,7 +17,7 @@ Conceptledger comes before Planledger:
+ rough idea / paper / diagram
+         -> source-aware discussion
+         -> distilled review
+-        -> reviewed prompt
++        -> reviewed concept
+         -> Planledger
+ ```
+
+@@ -31,14 +31,15 @@ Start with the machine-readable lifecycle check:
+ conceptledger status --json
+ ```
+
+-If `state` is `empty`, no concept exists. Ask whether to create one, or run `conceptledger new` when creation is clearly requested. If a concept exists, run:
++`status --json` is authoritative for readiness. Inspect `ready_for_planning`, `blockers`, `warnings`, and `next_actions`; do not infer readiness from `state` alone. If readiness is false, follow `next_actions` and address the listed blockers. If `state` is `empty`, ask whether to create a concept, or run `conceptledger new` when creation is clearly requested.
++
++When a concept exists, inspect its current context:
+
+ ```bash
+ conceptledger context --json
+ ```
+
+-Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and prompt approval status.
+-
++Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and concept approval status.
+
+ ## Temporary captures
+
+@@ -96,18 +97,23 @@ Use this canonical durable structure, leaving a section empty when it has no con
+ # Review: <concept>
+
+ ## Assessment
++
+ Short source-aware conclusion.
+
+ ## Decisions
++
+ - confirmed: decisions explicitly agreed by the user.
+
+ ## Constraints
++
+ - Constraints that downstream planning must preserve.
+
+ ## Open questions
++
+ - Questions that genuinely remain unresolved.
+
+ ## Source evidence
++
+ - Important files, symbols, revisions, or observations.
+ ```
+
+@@ -121,26 +127,26 @@ Mark decision certainty explicitly:
+ Do not promote an agent recommendation to `confirmed` without explicit user agreement. Preserve unresolved choices as `human-decision-required` so downstream planning can ask about them.
+ Conceptledger records the current source Git revision when the review is stored.
+
+-## Build the downstream prompt
++## Build the planning handoff
+
+-Only when the user wants to move toward planning, create a self-contained prompt suitable for Planledger or another planning agent.
++Only when the user wants to move toward planning, create a self-contained concept handoff for Planledger or another planning agent.
+
+-The prompt should communicate the desired outcome, relevant source context, agreed direction, constraints, unresolved questions that should remain explicit, and what the downstream agent is expected to produce. It should not include irrelevant discussion history.
++Include the desired outcome, relevant source context, agreed direction, constraints, unresolved questions that should remain explicit, and the expected downstream output. Exclude irrelevant discussion history.
+
+-Write it as a draft:
++Store it as a draft:
+
+ ```bash
+-conceptledger prompt set --file /tmp/conceptledger-prompt.md
+-conceptledger prompt show --draft
++conceptledger concept set --file /tmp/conceptledger-concept.md
++conceptledger concept show --draft
+ ```
+
+-The user owns approval. Do not run `conceptledger prompt approve` unless the user explicitly asks you to approve/finalize the reviewed draft. The approved path can be obtained with:
++The user owns approval. Do not run `conceptledger concept approve` unless the user explicitly asks you to approve/finalize the reviewed draft. The approved artifact path is:
+
+ ```bash
+-conceptledger prompt path
++conceptledger concept path
+ ```
+
+-That path can then be used as the request input for Planledger.
++After explicit approval, check `conceptledger status --json`. Hand off the approved path only when `ready_for_planning` is true. If it is false, inspect `blockers` and follow `next_actions` instead.
+
+ ## Mutation rule
+
+diff --git a/tests/test_cli_errors.py b/tests/test_cli_errors.py
+index ab1b7f7..28ded52 100644
+--- a/tests/test_cli_errors.py
++++ b/tests/test_cli_errors.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+
++import json
+ import os
+ import subprocess
+ import sys
+@@ -44,7 +45,7 @@ def test_list_renders_an_empty_inventory(tmp_path: Path, monkeypatch) -> None:
+     assert "Traceback" not in result.stderr
+
+
+-@pytest.mark.parametrize("command", ["status", "view", "context"])
++@pytest.mark.parametrize("command", ["view", "context"])
+ def test_empty_concept_errors_are_single_line_without_tracebacks(
+     tmp_path: Path, monkeypatch, command: str
+ ) -> None:
+@@ -58,14 +59,64 @@ def test_empty_concept_errors_are_single_line_without_tracebacks(
+     assert "Traceback" not in result.stderr
+
+
+-def test_prompt_approve_echo_preserves_bracketed_text(tmp_path: Path, monkeypatch) -> None:
++def test_empty_status_is_helpful_without_concepts(tmp_path: Path, monkeypatch) -> None:
++    project = _project(tmp_path, monkeypatch)
++
++    result = _run_cli(project, "status")
++
++    assert result.returncode == 0
++    assert result.stdout == "No concepts exist. Create one with `conceptledger new`.\n"
++    assert result.stderr == ""
++
++
++def test_concept_approve_echo_preserves_bracketed_text(tmp_path: Path, monkeypatch) -> None:
+     project = _project(tmp_path, monkeypatch)
+     paths = load_paths(project, initialize_work=True)
+-    concept_id = new_concept(paths, title="Prompt echo")
+-    write_artifact(paths, concept_id, "prompt-draft", "Keep [selector] literally.\n")
++    concept_id = new_concept(paths, title="Concept echo")
++    write_artifact(paths, concept_id, "idea", "Keep the idea current.\n")
++    write_artifact(
++        paths, concept_id, "review", "Review the current source.\n", record_revision=True
++    )
++    write_artifact(paths, concept_id, "concept-draft", "Keep [selector] literally.\n")
+
+-    result = _run_cli(project, "prompt", "approve", "--yes")
++    result = _run_cli(project, "concept", "approve", "--yes")
+
+     assert result.returncode == 0
+     assert "Keep [selector] literally.\n" in result.stdout
+     assert "Keep literally." not in result.stdout
++
++
++@pytest.mark.parametrize(
++    ("args", "filename"),
++    [
++        (("concept", "path", "--draft"), "concept.draft.md"),
++        (("concept", "path"), "concept.md"),
++    ],
++)
++def test_concept_path_rejects_missing_artifacts(
++    tmp_path: Path, monkeypatch, args: tuple[str, ...], filename: str
++) -> None:
++    project = _project(tmp_path, monkeypatch)
++    paths = load_paths(project, initialize_work=True)
++    new_concept(paths)
++
++    result = _run_cli(project, *args)
++
++    assert result.returncode == 1
++    assert result.stdout == ""
++    assert result.stderr == f"error: {filename} does not exist\n"
++
++
++def test_json_errors_are_structured(tmp_path: Path, monkeypatch) -> None:
++    project = _project(tmp_path, monkeypatch)
++    result = _run_cli(project, "--json", "context", "missing-concept")
++
++    assert result.returncode == 1
++    assert result.stderr == ""
++    assert json.loads(result.stdout) == {
++        "schema_version": 1,
++        "error": {
++            "code": "concept-not-found",
++            "message": "concept not found: missing-concept",
++        },
++    }
+diff --git a/tests/test_cli_output.py b/tests/test_cli_output.py
+index d465835..95da7d3 100644
+--- a/tests/test_cli_output.py
++++ b/tests/test_cli_output.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+
+ import json
++from importlib.resources import files
+ from io import StringIO
+ from pathlib import Path
+
+@@ -81,32 +82,42 @@ def test_global_and_per_command_json_flags_are_compatible(tmp_path: Path, monkey
+
+     assert list_result.exit_code == 0, list_result.output
+     listed = json.loads(list_result.output)
+-    assert listed == [
+-        {
+-            "active": True,
+-            "created_at": listed[0]["created_at"],
+-            "id": concept_id,
+-            "state": "idea",
+-            "title": "JSON contract",
+-            "updated_at": listed[0]["updated_at"],
+-        }
+-    ]
++    assert listed["schema_version"] == 1
++    assert len(listed["concepts"]) == 1
++    concept = listed["concepts"][0]
++    assert concept["active"] is True
++    assert concept["created_at"]
++    assert concept["id"] == concept_id
++    assert concept["state"] == concept["stage"] == "idea"
++    assert concept["ready_for_planning"] is False
++    assert concept["blockers"]
++    assert concept["title"] == "JSON contract"
++    assert concept["updated_at"]
+     assert status_global.exit_code == status_alias.exit_code == 0
+     assert json.loads(status_global.output) == json.loads(status_alias.output)
+     assert context_global.exit_code == context_alias.exit_code == 0
+     context = json.loads(context_global.output)
+     assert context == json.loads(context_alias.output)
+     assert set(context) == {
++        "schema_version",
+         "project_root",
+         "source_revision",
+         "concept_id",
+         "state",
+-        "prompt_status",
++        "stage",
++        "ready_for_planning",
++        "blockers",
++        "warnings",
++        "source_status",
++        "lineage",
++        "concept_status",
+         "concept_dir",
+         "captures",
+         "artifacts",
+         "next_actions",
+     }
++    assert context["schema_version"] == 1
++    assert context["ready_for_planning"] is False
+
+
+ def test_status_json_guides_first_use_when_no_concepts_exist(tmp_path: Path, monkeypatch) -> None:
+@@ -119,9 +130,60 @@ def test_status_json_guides_first_use_when_no_concepts_exist(tmp_path: Path, mon
+
+     assert global_json.exit_code == local_json.exit_code == 0
+     expected = {
++        "schema_version": 1,
+         "state": "empty",
++        "stage": "empty",
+         "active_concept": None,
++        "ready_for_planning": False,
++        "blockers": ["concept-missing"],
++        "warnings": [],
+         "next_actions": ["Create a concept with `conceptledger new`."],
+     }
+     assert json.loads(global_json.output) == expected
+     assert json.loads(local_json.output) == expected
++
++
++def test_concept_cli_lifecycle_uses_named_artifacts(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="CLI concept handoff")
++    write_artifact(paths, concept_id, "idea", "# Idea\n")
++    write_artifact(paths, concept_id, "review", "# Review\n", record_revision=True)
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    runner = CliRunner()
++    draft_source = tmp_path / "handoff.md"
++    draft_source.write_text("# Handoff\n\nReady for planning.\n", encoding="utf-8")
++
++    set_result = runner.invoke(cli.app, ["concept", "set", "--file", str(draft_source)])
++    draft_path = runner.invoke(cli.app, ["concept", "path", "--draft"])
++    show_draft = runner.invoke(cli.app, ["concept", "show", "--draft"])
++    approve_result = runner.invoke(cli.app, ["concept", "approve", "--yes"])
++    final_path = runner.invoke(cli.app, ["concept", "path"])
++    show_final = runner.invoke(cli.app, ["concept", "show"])
++
++    assert set_result.exit_code == 0, set_result.output
++    assert draft_path.exit_code == 0
++    assert Path(draft_path.output.strip()).name == "concept.draft.md"
++    assert show_draft.exit_code == 0 and show_draft.output == draft_source.read_text(
++        encoding="utf-8"
++    )
++    assert approve_result.exit_code == 0, approve_result.output
++    assert final_path.exit_code == 0
++    assert Path(final_path.output.strip()).name == "concept.md"
++    assert show_final.exit_code == 0 and show_final.output == draft_source.read_text(
++        encoding="utf-8"
++    )
++    assert (paths.concept_dir(concept_id) / "concept.draft.md").is_file()
++    assert (paths.concept_dir(concept_id) / "concept.md").is_file()
++
++
++def test_skill_cli_shows_and_locates_packaged_skill() -> None:
++    resource = files("conceptledger").joinpath("skills", "conceptledger", "SKILL.md")
++    runner = CliRunner()
++
++    shown = runner.invoke(cli.app, ["skill", "show"])
++    path = runner.invoke(cli.app, ["skill", "path"])
++
++    assert shown.exit_code == 0, shown.output
++    assert shown.output == resource.read_text(encoding="utf-8")
++    assert path.exit_code == 0, path.output
++    assert Path(path.output.strip()).read_bytes() == resource.read_bytes()
+diff --git a/tests/test_context.py b/tests/test_context.py
+new file mode 100644
+index 0000000..de9cb2e
+--- /dev/null
++++ b/tests/test_context.py
+@@ -0,0 +1,108 @@
++from __future__ import annotations
++
++import subprocess
++from pathlib import Path
++
++from conceptledger.context import assess_concept
++from conceptledger.models import Paths
++from conceptledger.store import approve_concept, new_concept, write_artifact
++
++
++def paths(tmp_path: Path) -> Paths:
++    data = tmp_path / "data"
++    work = tmp_path / "work"
++    data.mkdir()
++    work.mkdir()
++    return Paths(tmp_path, tmp_path / "config.toml", data, work)
++
++
++def test_assessment_blocks_missing_and_orphaned_upstream_artifacts(tmp_path: Path) -> None:
++    p = paths(tmp_path)
++    concept_id = new_concept(p)
++    assessment = assess_concept(p, concept_id)
++
++    assert assessment.stage == "captured"
++    assert not assessment.ready_for_planning
++    assert "idea-missing" in assessment.blockers
++    assert "review-missing" in assessment.blockers
++    assert "planning-handoff-missing" in assessment.blockers
++
++    concept_dir = p.concept_dir(concept_id)
++    (concept_dir / "review.md").write_text("# Orphan review\n", encoding="utf-8")
++    (concept_dir / "concept.draft.md").write_text("# Orphan handoff\n", encoding="utf-8")
++    (concept_dir / "concept.md").write_text("# Orphan approval\n", encoding="utf-8")
++    assessment = assess_concept(p, concept_id)
++
++    assert assessment.stage == "captured"
++    assert "review-orphaned" in assessment.blockers
++    assert "handoff-orphaned" in assessment.blockers
++    assert "approved-handoff-orphaned" in assessment.blockers
++
++
++def test_assessment_tracks_lineage_and_unknown_source_warning(tmp_path: Path) -> None:
++    p = paths(tmp_path)
++    concept_id = new_concept(p)
++
++    write_artifact(p, concept_id, "idea", "# Idea\n")
++    write_artifact(p, concept_id, "review", "# Review 1\n", record_revision=True)
++    assessment = assess_concept(p, concept_id)
++    assert assessment.stage == "reviewed"
++    assert assessment.review_current
++    assert assessment.source_status == "unknown"
++    assert "source-revision-unknown" in assessment.warnings
++
++    write_artifact(p, concept_id, "idea", "# Idea changed\n")
++    assessment = assess_concept(p, concept_id)
++    assert assessment.stage == "idea"
++    assert "review-stale-after-idea-change" in assessment.blockers
++
++    write_artifact(p, concept_id, "review", "# Review 2\n", record_revision=True)
++    write_artifact(p, concept_id, "concept-draft", "# Handoff 1\n")
++    assert assess_concept(p, concept_id).handoff_current
++
++    write_artifact(p, concept_id, "review", "# Review 3\n", record_revision=True)
++    assessment = assess_concept(p, concept_id)
++    assert assessment.stage == "reviewed"
++    assert "handoff-stale-after-review-change" in assessment.blockers
++
++    write_artifact(p, concept_id, "concept-draft", "# Handoff 2\n")
++    approve_concept(p, concept_id)
++    assessment = assess_concept(p, concept_id)
++    assert assessment.ready_for_planning
++    assert assessment.stage == "approved"
++    assert assessment.warnings == ("source-revision-unknown",)
++
++    write_artifact(p, concept_id, "concept-draft", "# Handoff changed\n")
++    assessment = assess_concept(p, concept_id)
++    assert not assessment.ready_for_planning
++    assert "approved-handoff-stale" in assessment.blockers
++
++
++def test_source_head_drift_blocks_readiness(tmp_path: Path) -> None:
++    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
++    subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "Test"], check=True)
++    subprocess.run(
++        ["git", "-C", str(tmp_path), "config", "user.email", "test@example.invalid"],
++        check=True,
++    )
++    source = tmp_path / "source.py"
++    source.write_text("value = 1\n", encoding="utf-8")
++    subprocess.run(["git", "-C", str(tmp_path), "add", "source.py"], check=True)
++    subprocess.run(["git", "-C", str(tmp_path), "commit", "-m", "initial"], check=True)
++
++    p = paths(tmp_path)
++    concept_id = new_concept(p)
++    write_artifact(p, concept_id, "idea", "# Idea\n")
++    write_artifact(p, concept_id, "review", "# Review\n", record_revision=True)
++    write_artifact(p, concept_id, "concept-draft", "# Handoff\n")
++    approve_concept(p, concept_id)
++    assert assess_concept(p, concept_id).ready_for_planning
++
++    source.write_text("value = 2\n", encoding="utf-8")
++    subprocess.run(["git", "-C", str(tmp_path), "add", "source.py"], check=True)
++    subprocess.run(["git", "-C", str(tmp_path), "commit", "-m", "changed source"], check=True)
++
++    assessment = assess_concept(p, concept_id)
++    assert assessment.source_status == "stale"
++    assert not assessment.ready_for_planning
++    assert "source-changed-since-review" in assessment.blockers
+diff --git a/tests/test_excerpts.py b/tests/test_excerpts.py
+index 6fca170..0b061d7 100644
+--- a/tests/test_excerpts.py
++++ b/tests/test_excerpts.py
+@@ -97,33 +97,33 @@ def test_legacy_review_summary_falls_back_to_first_body_paragraph(tmp_path: Path
+     assert excerpts["open_questions"] is None
+
+
+-def test_prompt_excerpts_use_first_nonempty_title_line(tmp_path: Path) -> None:
++def test_concept_excerpts_use_first_nonempty_title_line(tmp_path: Path) -> None:
+     concept = tmp_path / "concept"
+     concept.mkdir()
+-    (concept / "prompt.draft.md").write_text("\n# Draft title\n\nBody\n", encoding="utf-8")
+-    (concept / "prompt.md").write_text("# Approved title\n\nBody\n", encoding="utf-8")
++    (concept / "concept.draft.md").write_text("\n# Draft title\n\nBody\n", encoding="utf-8")
++    (concept / "concept.md").write_text("# Approved title\n\nBody\n", encoding="utf-8")
+
+     excerpts = extract_excerpts(concept)
+-    assert excerpts["prompt-draft"] == "# Draft title"
+-    assert excerpts["prompt"] == "# Approved title"
++    assert excerpts["concept-draft"] == "# Draft title"
++    assert excerpts["concept"] == "# Approved title"
+
+
+-def test_semantic_idea_summary_and_prompt_titles_are_exposed(tmp_path: Path) -> None:
++def test_semantic_idea_summary_and_concept_titles_are_exposed(tmp_path: Path) -> None:
+     concept = tmp_path / "concept"
+     concept.mkdir()
+     (concept / "idea.md").write_text(
+         "# Idea\n\nThe key problem is hard to inspect.\n", encoding="utf-8"
+     )
+-    (concept / "prompt.draft.md").write_text("\n# Plan: Draft title\n\nBody\n", encoding="utf-8")
+-    (concept / "prompt.md").write_text("# Plan: Approved title\n\nBody\n", encoding="utf-8")
++    (concept / "concept.draft.md").write_text("\n# Plan: Draft title\n\nBody\n", encoding="utf-8")
++    (concept / "concept.md").write_text("# Plan: Approved title\n\nBody\n", encoding="utf-8")
+
+     excerpts = extract_excerpts(concept)
+
+     assert excerpts["idea_summary"] == "The key problem is hard to inspect."
+-    assert excerpts["prompt_draft_title"] == "Plan: Draft title"
+-    assert excerpts["prompt_title"] == "Plan: Approved title"
+-    assert excerpts["prompt-draft"] == "# Plan: Draft title"
+-    assert excerpts["prompt"] == "# Plan: Approved title"
++    assert excerpts["concept_draft_title"] == "Plan: Draft title"
++    assert excerpts["concept_title"] == "Plan: Approved title"
++    assert excerpts["concept-draft"] == "# Plan: Draft title"
++    assert excerpts["concept"] == "# Plan: Approved title"
+
+
+ def test_missing_artifacts_have_no_excerpt(tmp_path: Path) -> None:
+@@ -132,11 +132,11 @@ def test_missing_artifacts_have_no_excerpt(tmp_path: Path) -> None:
+     assert excerpts == {
+         "idea": None,
+         "review": None,
+-        "prompt-draft": None,
+-        "prompt": None,
++        "concept-draft": None,
++        "concept": None,
+         "idea_summary": None,
+         "review_summary": None,
+         "open_questions": None,
+-        "prompt_draft_title": None,
+-        "prompt_title": None,
++        "concept_draft_title": None,
++        "concept_title": None,
+     }
+diff --git a/tests/test_export.py b/tests/test_export.py
+index 9326d9f..13ac0f8 100644
+--- a/tests/test_export.py
++++ b/tests/test_export.py
+@@ -8,7 +8,7 @@ from conceptledger import cli
+ from conceptledger.context import build_dossier
+ from conceptledger.export import export_dossier
+ from conceptledger.models import Paths
+-from conceptledger.store import approve_prompt, new_concept, write_artifact
++from conceptledger.store import approve_concept, new_concept, write_artifact
+
+
+ def _paths(tmp_path: Path) -> Paths:
+@@ -24,20 +24,24 @@ def test_export_contains_full_existing_artifacts_in_lifecycle_order(tmp_path: Pa
+     concept_id = new_concept(paths, title="Export test")
+     write_artifact(paths, concept_id, "idea", "# Idea\n\nFull idea content.\n")
+     write_artifact(paths, concept_id, "review", "# Review\n\nFull review content.\n")
+-    write_artifact(paths, concept_id, "prompt-draft", "# Prompt\n\nFull prompt content.\n")
+-    approve_prompt(paths, concept_id)
++    write_artifact(paths, concept_id, "concept-draft", "# Concept\n\nFull concept content.\n")
++    approve_concept(paths, concept_id)
+
+     markdown = export_dossier(build_dossier(paths))
+
+     assert markdown.startswith("# Export test\n\n## Metadata")
+-    headings = ["## Idea", "## Review", "## Prompt Draft", "## Approved Prompt"]
++    headings = ["## Idea", "## Review", "## Concept Draft", "## Approved Concept"]
+     assert [markdown.index(heading) for heading in headings] == sorted(
+         markdown.index(heading) for heading in headings
+     )
+     assert "Full idea content." in markdown
+     assert "Full review content." in markdown
+-    assert "Full prompt content." in markdown
++    assert "Full concept content." in markdown
+     assert "Drift" not in markdown
++    assert "Ready for planning: yes" in markdown
++    assert "Blockers: none" in markdown
++    assert "Warnings: source-revision-unknown" in markdown
++    assert str(paths.concept_dir(concept_id)) not in markdown
+     assert "Next actions" not in markdown
+     assert "next_actions" not in markdown
+
+@@ -52,8 +56,10 @@ def test_export_omits_missing_artifact_sections(tmp_path: Path) -> None:
+     assert "## Idea" in markdown
+     assert "Only artifact." in markdown
+     assert "## Review" not in markdown
+-    assert "## Prompt Draft" not in markdown
+-    assert "## Approved Prompt" not in markdown
++    assert "## Concept Draft" not in markdown
++    assert "Ready for planning: no" in markdown
++    assert "Blockers: review-missing" in markdown
++    assert "## Approved Concept" not in markdown
+
+
+ def test_export_cli_writes_markdown_to_stdout_or_file(tmp_path: Path, monkeypatch) -> None:
+diff --git a/tests/test_project.py b/tests/test_project.py
+index 083621f..8e9bb61 100644
+--- a/tests/test_project.py
++++ b/tests/test_project.py
+@@ -2,7 +2,10 @@ from __future__ import annotations
+
+ from pathlib import Path
+
+-from conceptledger.project import init_project
++import pytest
++
++from conceptledger.errors import ConceptledgerError
++from conceptledger.project import init_project, load_paths
+
+
+ def test_init_uses_external_data_and_cache_work(tmp_path: Path, monkeypatch) -> None:
+@@ -22,3 +25,26 @@ def test_init_uses_external_data_and_cache_work(tmp_path: Path, monkeypatch) ->
+     assert paths.work_root.is_dir()
+     assert (tmp_path / "ledger" / ".ledger-store.toml").is_file()
+     assert (project / ".ledger" / "conceptledger" / "config.toml").is_file()
++
++
++def test_load_paths_rejects_corrupt_or_unsupported_config(tmp_path: Path, monkeypatch) -> None:
++    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
++    project = tmp_path / "myproj-config"
++    project.mkdir()
++    paths = init_project(project)
++
++    cases = (
++        ("[broken", "invalid Conceptledger config"),
++        (
++            "schema_version = 2\nconcept_schema_version = 1\n",
++            "unsupported schema_version",
++        ),
++        (
++            "schema_version = 1\nconcept_schema_version = 2\n",
++            "unsupported concept_schema_version",
++        ),
++    )
++    for content, message in cases:
++        paths.config_path.write_text(content, encoding="utf-8")
++        with pytest.raises(ConceptledgerError, match=message):
++            load_paths(project)
+diff --git a/tests/test_store.py b/tests/test_store.py
+index 035350e..a994b1b 100644
+--- a/tests/test_store.py
++++ b/tests/test_store.py
+@@ -1,9 +1,21 @@
+ from __future__ import annotations
+
++import hashlib
+ from pathlib import Path
+
++import pytest
++
++from conceptledger.errors import ConceptledgerError, ConceptNotFoundError
+ from conceptledger.models import Paths
+-from conceptledger.store import approve_prompt, concept_state, new_concept, write_artifact
++from conceptledger.store import (
++    approve_concept,
++    concept_meta,
++    concept_state,
++    list_concepts,
++    new_concept,
++    resolve_concept,
++    write_artifact,
++)
+
+
+ def paths(tmp_path: Path) -> Paths:
+@@ -26,9 +38,147 @@ def test_concept_lifecycle(tmp_path: Path) -> None:
+     write_artifact(p, cid, "review", "# Review\n")
+     assert concept_state(concept) == "reviewed"
+
+-    write_artifact(p, cid, "prompt-draft", "Do the planning.\n")
+-    assert concept_state(concept) == "prompt-draft"
++    write_artifact(p, cid, "concept-draft", "Do the planning.\n")
++    assert concept_state(concept) == "concept-draft"
+
+-    approve_prompt(p, cid)
++    approve_concept(p, cid)
+     assert concept_state(concept) == "approved"
+-    assert (concept / "prompt.md").read_text() == "Do the planning.\n"
++    assert (concept / "concept.md").read_text() == "Do the planning.\n"
++
++
++def test_resolve_concept_only_accepts_inventory_ids_and_prefixes(tmp_path: Path) -> None:
++    p = paths(tmp_path)
++    concept_id = new_concept(p)
++    (p.concepts_root / "concept-foo").mkdir()
++    outside = tmp_path / "existing-directory"
++    outside.mkdir()
++
++    assert resolve_concept(p, concept_id) == concept_id
++    assert resolve_concept(p, concept_id[:-1]) == concept_id
++
++    selectors = (
++        "/tmp",
++        "../outside",
++        "../../outside",
++        "concept-foo/../../outside",
++        str(outside),
++        "concept-550e8400-e29b-41d4-a716-446655440000",
++        "concept-foo",
++    )
++    for selector in selectors:
++        with pytest.raises(ConceptNotFoundError):
++            resolve_concept(p, selector)
++
++
++def test_symlinked_concept_directory_is_not_in_inventory(tmp_path: Path) -> None:
++    p = paths(tmp_path)
++    p.concepts_root.mkdir()
++    outside = tmp_path / "outside"
++    outside.mkdir()
++    concept_id = "concept-018f0000-0000-7000-8000-000000000000"
++    (p.concepts_root / concept_id).symlink_to(outside, target_is_directory=True)
++
++    assert list_concepts(p) == []
++    with pytest.raises(ConceptNotFoundError):
++        resolve_concept(p, concept_id)
++
++
++def test_concept_metadata_validation_and_unknown_field_preservation(tmp_path: Path) -> None:
++    p = paths(tmp_path)
++    concept_id = new_concept(p)
++    meta_path = p.concept_dir(concept_id) / "meta.toml"
++
++    cases = (
++        ("[broken", "invalid concept metadata"),
++        (
++            f'schema_version = 2\nid = "{concept_id}"\n',
++            "unsupported concept metadata schema_version",
++        ),
++        ("schema_version = 1\n", "invalid or missing concept ID"),
++        (
++            'schema_version = 1\nid = "concept-foo"\n',
++            "invalid or missing concept ID",
++        ),
++        (
++            'schema_version = 1\nid = "concept-018f0000-0000-7000-8000-000000000000"\n',
++            "does not match directory",
++        ),
++    )
++    for content, message in cases:
++        meta_path.write_text(content, encoding="utf-8")
++        with pytest.raises(ConceptledgerError, match=message):
++            list_concepts(p)
++
++    meta_path.write_text(
++        f'schema_version = 1\nid = "{concept_id}"\nfuture_field = "preserved"\n',
++        encoding="utf-8",
++    )
++    write_artifact(p, concept_id, "idea", "# Idea\n")
++    assert concept_meta(p, concept_id)["future_field"] == "preserved"
++
++
++def test_artifact_writes_record_content_hash_lineage(tmp_path: Path) -> None:
++    p = paths(tmp_path)
++    concept_id = new_concept(p)
++
++    write_artifact(p, concept_id, "idea", "# Idea\n")
++    idea_hash = hashlib.sha256(b"# Idea\n").hexdigest()
++    assert concept_meta(p, concept_id)["idea_sha256"] == idea_hash
++
++    write_artifact(p, concept_id, "review", "# Review\n", record_revision=True)
++    review_hash = hashlib.sha256(b"# Review\n").hexdigest()
++    meta = concept_meta(p, concept_id)
++    assert meta["review_sha256"] == review_hash
++    assert meta["review_idea_sha256"] == idea_hash
++
++    write_artifact(p, concept_id, "concept-draft", "# Handoff\n")
++    draft_hash = hashlib.sha256(b"# Handoff\n").hexdigest()
++    meta = concept_meta(p, concept_id)
++    assert meta["handoff_draft_sha256"] == draft_hash
++    assert meta["handoff_review_sha256"] == review_hash
++
++    approve_concept(p, concept_id)
++    meta = concept_meta(p, concept_id)
++    assert meta["approved_handoff_sha256"] == draft_hash
++    assert meta["approved_at"]
++
++
++def test_artifact_mutations_require_current_upstream_lineage(tmp_path: Path) -> None:
++    p = paths(tmp_path)
++    concept_id = new_concept(p)
++    concept_dir = p.concept_dir(concept_id)
++    review = concept_dir / "review.md"
++    draft = concept_dir / "concept.draft.md"
++    approved = concept_dir / "concept.md"
++
++    with pytest.raises(ConceptledgerError, match="idea.md does not exist"):
++        write_artifact(p, concept_id, "review", "# Review\n")
++    with pytest.raises(ConceptledgerError, match="current review"):
++        write_artifact(p, concept_id, "concept-draft", "# Handoff\n")
++    assert not review.exists()
++    assert not draft.exists()
++
++    write_artifact(p, concept_id, "idea", "# Idea\n")
++    with pytest.raises(ConceptledgerError, match="current review"):
++        write_artifact(p, concept_id, "concept-draft", "# Handoff\n")
++    write_artifact(p, concept_id, "review", "# Review 1\n", record_revision=True)
++    write_artifact(p, concept_id, "concept-draft", "# Handoff 1\n")
++    approve_concept(p, concept_id)
++    approved_before_stale = approved.read_text(encoding="utf-8")
++
++    write_artifact(p, concept_id, "idea", "# Idea changed\n")
++    with pytest.raises(ConceptledgerError, match="current review"):
++        write_artifact(p, concept_id, "concept-draft", "# Handoff 2\n")
++    with pytest.raises(ConceptledgerError, match="current review"):
++        approve_concept(p, concept_id)
++    assert draft.read_text(encoding="utf-8") == "# Handoff 1\n"
++    assert approved.read_text(encoding="utf-8") == approved_before_stale
++
++    write_artifact(p, concept_id, "review", "# Review 2\n", record_revision=True)
++    with pytest.raises(ConceptledgerError, match="stale"):
++        approve_concept(p, concept_id)
++    assert approved.read_text(encoding="utf-8") == approved_before_stale
++
++    write_artifact(p, concept_id, "concept-draft", "# Handoff 2\n")
++    approve_concept(p, concept_id)
++    assert approved.read_text(encoding="utf-8") == "# Handoff 2\n"
+diff --git a/tests/test_view.py b/tests/test_view.py
+index affce47..d8605e5 100644
+--- a/tests/test_view.py
++++ b/tests/test_view.py
+@@ -9,7 +9,7 @@ from typer.testing import CliRunner
+
+ from conceptledger import cli
+ from conceptledger.models import Paths
+-from conceptledger.store import approve_prompt, new_concept, write_artifact
++from conceptledger.store import approve_concept, new_concept, write_artifact
+
+
+ def _paths(tmp_path: Path) -> Paths:
+@@ -42,7 +42,7 @@ def test_view_json_emits_dossier_and_defaults_to_active_concept(
+     assert dossier["artifacts"]["idea"]["size"] > 0
+     assert dossier["excerpts"]["idea"] == "A short summary."
+     assert dossier["excerpts"]["idea_summary"] == "A short summary."
+-    assert dossier["prompt_status"] == {"status": "none", "draft_matches_approved": None}
++    assert dossier["concept_status"] == {"status": "none", "draft_matches_approved": None}
+     assert {
+         "project_root",
+         "source_revision",
+@@ -62,13 +62,13 @@ def test_view_json_emits_dossier_and_defaults_to_active_concept(
+     assert {
+         "idea",
+         "review",
+-        "prompt-draft",
+-        "prompt",
++        "concept-draft",
++        "concept",
+         "idea_summary",
+         "review_summary",
+         "open_questions",
+-        "prompt_draft_title",
+-        "prompt_title",
++        "concept_draft_title",
++        "concept_title",
+     } == set(dossier["excerpts"])
+     assert set(dossier["drift"]) == {"review_source_revision", "current_head", "status"}
+
+@@ -93,9 +93,9 @@ def test_view_renders_semantic_dashboard_and_full_artifact_contents(
+         record_revision=True,
+     )
+     write_artifact(
+-        paths, concept_id, "prompt-draft", "# Plan: Useful concept\n\nPlanning prompt.\n"
++        paths, concept_id, "concept-draft", "# Plan: Useful concept\n\nPlanning concept.\n"
+     )
+-    approve_prompt(paths, concept_id)
++    approve_concept(paths, concept_id)
+     monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
+     runner = CliRunner()
+
+@@ -116,6 +116,9 @@ def test_view_renders_semantic_dashboard_and_full_artifact_contents(
+         assert "Source review" in rendered and "Source revision unavailable" in rendered
+         assert "Planning" in rendered and "✓ Approved: Plan: Useful concept" in rendered
+         assert "Next" in rendered and "ready for downstream planning" in rendered
++        assert "Ready for planning: yes" in rendered
++        assert "Blockers: none" in rendered
++        assert "Warnings: source-revision-unknown" in rendered
+         assert "Project root" not in rendered
+         assert "Concept directory" not in rendered
+         assert str(paths.concepts_root) not in rendered
+@@ -123,7 +126,7 @@ def test_view_renders_semantic_dashboard_and_full_artifact_contents(
+         assert "Lifecycle" not in rendered
+         assert "Artifacts" not in rendered
+         assert "Size" not in rendered and "Modified" not in rendered
+-        assert "prompt-draft" not in rendered
++        assert "concept-draft" not in rendered
+         assert "Complete artifact body." not in rendered
+         assert max(map(len, rendered.splitlines())) <= width
+
+@@ -152,7 +155,7 @@ def test_view_renders_semantic_dashboard_and_full_artifact_contents(
+         assert "Modified:" in detailed
+         modified_line = next(line for line in detailed.splitlines() if "Modified:" in line)
+         assert "." not in modified_line
+-        assert "prompt-draft" in detailed
++        assert "concept-draft" in detailed
+         assert max(map(len, detailed.splitlines())) <= width
+
+     full_output = StringIO()
+@@ -160,35 +163,39 @@ def test_view_renders_semantic_dashboard_and_full_artifact_contents(
+     full_result = runner.invoke(cli.app, ["view", "--full"])
+     assert full_result.exit_code == 0, full_result.output
+     full_rendered = full_output.getvalue()
+-    assert "Approved prompt" in full_rendered
++    assert "Approved concept" in full_rendered
+     assert "Complete artifact body." in full_rendered
+     assert "• First item." in full_rendered
+     assert "print('rendered')" in full_rendered
+     assert "```python" not in full_rendered
+-    assert "Planning prompt." in full_rendered
+-    assert full_rendered.count("Planning prompt.") == 1
+-    assert "Prompt draft" not in full_rendered
++    assert "Planning concept." in full_rendered
++    assert full_rendered.count("Planning concept.") == 1
++    assert "Concept draft" not in full_rendered
+     assert "# Idea" not in full_rendered
+     assert "## Details" not in full_rendered
+     assert "Excerpts" not in full_rendered
+
+-    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Changed\n\nChanged draft content.\n")
++    write_artifact(
++        paths, concept_id, "concept-draft", "# Plan: Changed\n\nChanged draft content.\n"
++    )
+     changed_output = StringIO()
+     monkeypatch.setattr(cli, "console", Console(file=changed_output, force_terminal=False))
+     changed_result = runner.invoke(cli.app, ["view", "--full"])
+     assert changed_result.exit_code == 0, changed_result.output
+     changed_rendered = changed_output.getvalue()
+-    assert "Draft differs from approved prompt" in changed_rendered
+-    assert "Approved prompt" in changed_rendered
+-    assert "Changed prompt draft" in changed_rendered
+-    assert "Planning prompt." in changed_rendered
++    assert "Draft differs from approved concept" in changed_rendered
++    assert "Approved concept" in changed_rendered
++    assert "Changed concept draft" in changed_rendered
++    assert "Planning concept." in changed_rendered
+     assert "Changed draft content." in changed_rendered
+
+
+-def test_full_view_shows_draft_when_no_approved_prompt_exists(tmp_path: Path, monkeypatch) -> None:
++def test_full_view_shows_draft_when_no_approved_concept_exists(tmp_path: Path, monkeypatch) -> None:
+     paths = _paths(tmp_path)
+     concept_id = new_concept(paths, title="Draft only")
+-    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Draft only\n\nDraft body.\n")
++    write_artifact(paths, concept_id, "idea", "# Idea\n")
++    write_artifact(paths, concept_id, "review", "# Review\n", record_revision=True)
++    write_artifact(paths, concept_id, "concept-draft", "# Plan: Draft only\n\nDraft body.\n")
+     monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
+     output = StringIO()
+     monkeypatch.setattr(cli, "console", Console(file=output, force_terminal=False))
+@@ -196,9 +203,11 @@ def test_full_view_shows_draft_when_no_approved_prompt_exists(tmp_path: Path, mo
+     result = CliRunner().invoke(cli.app, ["view", "--full"])
+
+     assert result.exit_code == 0, result.output
+-    assert "Prompt draft" in output.getvalue()
++    assert "Concept draft" in output.getvalue()
++    assert "Ready for planning: no" in output.getvalue()
++    assert "approval-missing" in output.getvalue()
+     assert "Draft body." in output.getvalue()
+-    assert "Approved prompt" not in output.getvalue()
++    assert "Approved concept" not in output.getvalue()
+
+
+ def test_view_omits_empty_review_and_planning_sections(tmp_path: Path, monkeypatch) -> None:
+@@ -215,44 +224,46 @@ def test_view_omits_empty_review_and_planning_sections(tmp_path: Path, monkeypat
+     rendered = output.getvalue()
+     assert "A useful summary." in rendered
+     assert "Next" in rendered
+-    assert "Review" not in rendered
++    assert "\nReview\n" not in rendered
+     assert "Open questions" not in rendered
+     assert "Source review" not in rendered
+     assert "Planning" not in rendered
+
+
+-def test_view_json_reports_prompt_relationship_without_removing_dossier_fields(
++def test_view_json_reports_concept_relationship_without_removing_dossier_fields(
+     tmp_path: Path, monkeypatch
+ ) -> None:
+     paths = _paths(tmp_path)
+-    concept_id = new_concept(paths, title="Prompt state")
++    concept_id = new_concept(paths, title="Concept state")
+     monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
+     runner = CliRunner()
+
+-    def prompt_status() -> dict[str, object]:
++    def concept_status() -> dict[str, object]:
+         result = runner.invoke(cli.app, ["view", "--json"])
+         assert result.exit_code == 0, result.output
+         return json.loads(result.output)
+
+-    dossier = prompt_status()
+-    assert dossier["prompt_status"] == {"status": "none", "draft_matches_approved": None}
++    dossier = concept_status()
++    assert dossier["concept_status"] == {"status": "none", "draft_matches_approved": None}
+     assert dossier["artifacts"]["idea"]["size"] is None
+     assert dossier["excerpts"]["idea"] is None
+
+-    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Draft\n")
+-    assert prompt_status()["prompt_status"] == {
++    write_artifact(paths, concept_id, "idea", "# Idea\n")
++    write_artifact(paths, concept_id, "review", "# Review\n", record_revision=True)
++    write_artifact(paths, concept_id, "concept-draft", "# Plan: Draft\n")
++    assert concept_status()["concept_status"] == {
+         "status": "draft",
+         "draft_matches_approved": None,
+     }
+
+-    write_artifact(paths, concept_id, "prompt", "# Plan: Draft\n")
+-    assert prompt_status()["prompt_status"] == {
++    approve_concept(paths, concept_id)
++    assert concept_status()["concept_status"] == {
+         "status": "approved",
+         "draft_matches_approved": True,
+     }
+
+-    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Changed\n")
+-    assert prompt_status()["prompt_status"] == {
++    write_artifact(paths, concept_id, "concept-draft", "# Plan: Changed\n")
++    assert concept_status()["concept_status"] == {
+         "status": "draft-changed-after-approval",
+         "draft_matches_approved": False,
+     }

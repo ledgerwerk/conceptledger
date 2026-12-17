@@ -1,0 +1,170 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: v0.1.0
+git_base_ref: 006c8eccdb9a1f6132b53202fa8a14d7d146382b
+git_base_sha: 006c8eccdb9a1f6132b53202fa8a14d7d146382b
+git_head_ref: e92bdc2b25808e9f59bf61827bf32ba19d1c76c6
+git_head_sha: e92bdc2b25808e9f59bf61827bf32ba19d1c76c6
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:eb0fa782f94148acc52d23f6cb2fcb4b21f3d8f1
+    paths:
+      - .codecrate.toml
+      - .github/workflows/test.yml
+      - .gitignore
+      - .ledger/ledger.toml
+      - .ledger/taskledger/.ledger-project.toml
+      - .ledger/taskledger/config.toml
+      - .pre-commit-config.yaml
+      - MANIFEST.in
+      - README.md
+      - conceptledger/__init__.py
+      - conceptledger/__main__.py
+      - conceptledger/captures.py
+      - conceptledger/cli.py
+      - conceptledger/context.py
+      - conceptledger/errors.py
+      - conceptledger/launcher.py
+      - conceptledger/models.py
+      - conceptledger/project.py
+      - conceptledger/py.typed
+      - conceptledger/skills/conceptledger/SKILL.md
+      - conceptledger/store.py
+      - pyproject.toml
+      - skills/conceptledger/SKILL.md
+      - tests/test_captures.py
+      - tests/test_project.py
+      - tests/test_store.py
+    sources:
+      - git:eb0fa782f94148acc52d23f6cb2fcb4b21f3d8f1
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:57f9175967a044d7e84b9f922dd777f01b438cda
+    paths:
+      - .ledger/conceptledger/.ledger-project.toml
+      - .ledger/conceptledger/config.toml
+      - .ledger/ledger.toml
+      - .ledger/planledger/.ledger-project.toml
+      - .ledger/planledger/config.toml
+      - README.md
+      - conceptledger/cli.py
+      - conceptledger/context.py
+      - conceptledger/excerpts.py
+      - conceptledger/export.py
+      - conceptledger/models.py
+      - conceptledger/render.py
+      - conceptledger/store.py
+      - skills/conceptledger/SKILL.md
+      - tests/test_cli_errors.py
+      - tests/test_cli_output.py
+      - tests/test_excerpts.py
+      - tests/test_export.py
+      - tests/test_view.py
+    sources:
+      - git:57f9175967a044d7e84b9f922dd777f01b438cda
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:9d90ea1779175853a1dc8193b2c17a847c394552
+    paths:
+      - README.md
+      - conceptledger/cli.py
+      - conceptledger/context.py
+      - conceptledger/excerpts.py
+      - conceptledger/render.py
+      - conceptledger/skills/conceptledger/SKILL.md
+      - skills/conceptledger/SKILL.md
+      - tests/test_cli_output.py
+      - tests/test_excerpts.py
+      - tests/test_view.py
+    sources:
+      - git:9d90ea1779175853a1dc8193b2c17a847c394552
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
+  - kind: docs
+    summary: ""
+    status: draft
+    source_refs:
+      - git:e2b3e434121c4589cd759997ee8ff3928038b0f6
+    paths:
+      - .ledger/ledger.toml
+      - .ledger/releaseledger/.ledger-project.toml
+      - .ledger/releaseledger/config.toml
+      - .ledger/releaseledger/data/.ledger-project.toml
+      - docs/Makefile
+      - docs/build.sh
+      - docs/conf.py
+      - docs/requirements.txt
+    sources:
+      - git:e2b3e434121c4589cd759997ee8ff3928038b0f6
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:e92bdc2b25808e9f59bf61827bf32ba19d1c76c6
+    paths:
+      - .github/workflows/codecov.yml
+      - .github/workflows/pre-commit.yml
+      - .github/workflows/python-publish.yml
+      - .github/workflows/test.yml
+      - .github/workflows/tests.yml
+      - MANIFEST.in
+      - README.md
+      - conceptledger/cli.py
+      - conceptledger/context.py
+      - conceptledger/excerpts.py
+      - conceptledger/export.py
+      - conceptledger/models.py
+      - conceptledger/project.py
+      - conceptledger/render.py
+      - conceptledger/skills/conceptledger/SKILL.md
+      - conceptledger/store.py
+      - docs/agents.md
+      - docs/cli.md
+      - docs/concepts.md
+      - docs/getting-started.md
+      - docs/index.md
+      - docs/release.md
+      - docs/storage.md
+      - docs/troubleshooting.md
+      - docs/workflow.md
+      - pyproject.toml
+      - skills/conceptledger/SKILL.md
+      - tests/test_cli_errors.py
+      - tests/test_cli_output.py
+      - tests/test_context.py
+      - tests/test_excerpts.py
+      - tests/test_export.py
+      - tests/test_project.py
+      - tests/test_store.py
+      - tests/test_view.py
+    sources:
+      - git:e92bdc2b25808e9f59bf61827bf32ba19d1c76c6
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

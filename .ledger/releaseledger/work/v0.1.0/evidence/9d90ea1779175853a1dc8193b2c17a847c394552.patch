@@ -1,0 +1,968 @@
+ README.md                                   |  12 +-
+ conceptledger/cli.py                        |  17 ++-
+ conceptledger/context.py                    |  21 +++
+ conceptledger/excerpts.py                   |  65 ++++++++-
+ conceptledger/render.py                     | 214 +++++++++++++++++++++-------
+ conceptledger/skills/conceptledger/SKILL.md |  46 ++++--
+ skills/conceptledger/SKILL.md               |  49 +++++--
+ tests/test_cli_output.py                    |  19 +++
+ tests/test_excerpts.py                      |  58 ++++++++
+ tests/test_view.py                          | 212 ++++++++++++++++++++++++---
+ 10 files changed, 615 insertions(+), 98 deletions(-)
+
+diff --git a/README.md b/README.md
+index 8f4e06f..7ef00e3 100644
+--- a/README.md
++++ b/README.md
+@@ -143,7 +143,7 @@ conceptledger new [TITLE]
+ conceptledger use CONCEPT
+ conceptledger list
+ conceptledger status [CONCEPT] [--json]
+-conceptledger view [CONCEPT] [--full] [--json]
++conceptledger view [CONCEPT] [--details] [--full] [--json]
+ conceptledger export [CONCEPT] [--file FILE]
+ conceptledger context [CONCEPT] [--json]
+
+@@ -167,7 +167,15 @@ conceptledger prompt path [--concept ID]
+
+ Global `--json` precedes the command and applies to `list`, `status`, `view`, and `context`. `status` and `context` also retain their command-local `--json` aliases.
+
+-`list` shows the concept inventory with active marker, state, title, and timestamps. `status` is a compact state, artifact checklist, and next-actions summary. `view` renders the active concept as a rich human-readable dossier; `view --json` emits its presentation payload. `context` remains the agent handoff payload, including captures and next actions. `export` writes a Markdown dossier to stdout or `--file`.
++These commands serve distinct purposes:
++
++- `status` checks the current concept lifecycle and artifact checklist. `status --json` returns an `empty` state with `active_concept: null` and a create action when no concepts exist.
++- `view` is the concise human presentation of the idea, conclusions, open questions, source freshness, prompt state, and next action.
++- `view --details` adds diagnostic identity, paths, revisions, timestamps, lifecycle, captures, and artifact metadata.
++- `view --full` renders the durable artifact contents as Markdown. An unchanged draft is not repeated after prompt approval.
++- `view --json` emits the complete machine presentation dossier, including artifact details and semantic excerpts. The global form is `conceptledger --json view`. Human flags are ignored when JSON output is selected.
++- `context` is the agent handoff payload with capture and artifact paths, source revision, and next actions.
++- `export` writes a portable, lossless Markdown dossier to stdout or `--file`.
+
+ Concept selectors accept the full ID or a unique prefix.
+
+diff --git a/conceptledger/cli.py b/conceptledger/cli.py
+index 6592d73..b6e271a 100644
+--- a/conceptledger/cli.py
++++ b/conceptledger/cli.py
+@@ -136,6 +136,18 @@ def status(
+ ) -> None:
+     """Show the active/latest concept and its lifecycle state."""
+     paths = load_paths(Path.cwd())
++    if (
++        selector is None
++        and not list_concepts(paths)
++        and (json_output or ctx.obj.get("json_output"))
++    ):
++        empty_payload = {
++            "state": "empty",
++            "active_concept": None,
++            "next_actions": ["Create a concept with `conceptledger new`."],
++        }
++        typer.echo(json.dumps(empty_payload, indent=2, sort_keys=True))
++        return
+     payload = build_context(paths, selector)
+     if json_output or ctx.obj.get("json_output"):
+         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+@@ -185,15 +197,16 @@ def view(
+     ctx: typer.Context,
+     selector: Annotated[str | None, typer.Argument()] = None,
+     full: Annotated[bool, typer.Option("--full", help="Show complete artifact contents.")] = False,
++    details: Annotated[bool, typer.Option("--details", help="Show diagnostic metadata.")] = False,
+     json_output: Annotated[bool, typer.Option("--json", help="Emit the dossier as JSON.")] = False,
+ ) -> None:
+-    """Render a human-facing concept dossier."""
++    """Render a human-facing concept view."""
+     paths = load_paths(Path.cwd())
+     dossier = build_dossier(paths, selector)
+     if json_output or ctx.obj.get("json_output"):
+         typer.echo(json.dumps(dossier, indent=2, sort_keys=True))
+         return
+-    render_dossier(dossier, full=full, console=console)
++    render_dossier(dossier, full=full, details=details, console=console)
+
+
+ @app.command()
+diff --git a/conceptledger/context.py b/conceptledger/context.py
+index bd2f4d8..a409139 100644
+--- a/conceptledger/context.py
++++ b/conceptledger/context.py
+@@ -16,6 +16,26 @@ from conceptledger.store import (
+ )
+
+
++def _prompt_status(concept_dir: Path) -> dict[str, bool | str | None]:
++    draft_path = concept_dir / "prompt.draft.md"
++    approved_path = concept_dir / "prompt.md"
++    has_draft = draft_path.is_file()
++    has_approved = approved_path.is_file()
++    if has_approved:
++        if not has_draft:
++            return {"status": "approved", "draft_matches_approved": None}
++        matches = draft_path.read_text(encoding="utf-8") == approved_path.read_text(
++            encoding="utf-8"
++        )
++        return {
++            "status": "approved" if matches else "draft-changed-after-approval",
++            "draft_matches_approved": matches,
++        }
++    if has_draft:
++        return {"status": "draft", "draft_matches_approved": None}
++    return {"status": "none", "draft_matches_approved": None}
++
++
+ def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+     concept_id = select_concept(paths, selector)
+     concept_dir = paths.concept_dir(concept_id)
+@@ -28,6 +48,7 @@ def build_context(paths: Paths, selector: str | None = None) -> dict[str, Any]:
+         "source_revision": git_revision(paths.project_root),
+         "concept_id": concept_id,
+         "state": concept_state(concept_dir),
++        "prompt_status": _prompt_status(concept_dir),
+         "concept_dir": str(concept_dir),
+         "captures": [str(path) for path in list_captures(paths, concept_id)],
+         "artifacts": artifacts,
+diff --git a/conceptledger/excerpts.py b/conceptledger/excerpts.py
+index 9dc62e7..e9bc07f 100644
+--- a/conceptledger/excerpts.py
++++ b/conceptledger/excerpts.py
+@@ -3,14 +3,30 @@ from __future__ import annotations
+ from pathlib import Path
+
+ _REVIEW_HEADINGS = {"open questions", "unresolved questions", "open points", "unresolved"}
++_REVIEW_SUMMARY_HEADINGS = {
++    "assessment",
++    "executive verdict",
++    "preferred direction",
++    "conclusion",
++    "summary",
++}
+
+
+ def extract_excerpts(concept_dir: Path) -> dict[str, str | None]:
++    review_path = concept_dir / "review.md"
++    idea = _idea_excerpt(concept_dir / "idea.md")
++    draft_title = _title_excerpt(concept_dir / "prompt.draft.md")
++    prompt_title = _title_excerpt(concept_dir / "prompt.md")
+     return {
+-        "idea": _idea_excerpt(concept_dir / "idea.md"),
+-        "review": _review_excerpt(concept_dir / "review.md"),
+-        "prompt-draft": _title_excerpt(concept_dir / "prompt.draft.md"),
+-        "prompt": _title_excerpt(concept_dir / "prompt.md"),
++        "idea": idea,
++        "review": _review_excerpt(review_path),
++        "prompt-draft": draft_title,
++        "prompt": prompt_title,
++        "idea_summary": idea,
++        "review_summary": _review_summary(review_path),
++        "open_questions": _open_questions(review_path),
++        "prompt_draft_title": _semantic_title(draft_title),
++        "prompt_title": _semantic_title(prompt_title),
+     }
+
+
+@@ -83,8 +99,49 @@ def _review_excerpt(path: Path) -> str | None:
+     return "\n".join(lines[:10]).strip() or None
+
+
++def _review_summary(path: Path) -> str | None:
++    lines = _read_lines(path)
++    if lines is None:
++        return None
++    headings = _headings(lines)
++    for index, (_, _, title) in enumerate(headings):
++        if title in _REVIEW_SUMMARY_HEADINGS:
++            section = _section(lines, headings, index)
++            if section:
++                summary = _first_paragraph(section.splitlines())
++                if summary:
++                    return summary
++    if headings:
++        start = headings[0][0] + 1
++        end = headings[1][0] if len(headings) > 1 else len(lines)
++        return _first_paragraph(lines[start:end])
++    return _first_paragraph(lines)
++
++
++def _open_questions(path: Path) -> str | None:
++    lines = _read_lines(path)
++    if lines is None:
++        return None
++    headings = _headings(lines)
++    for index, (_, _, title) in enumerate(headings):
++        if title in _REVIEW_HEADINGS:
++            section = _section(lines, headings, index)
++            if section:
++                return section
++    return None
++
++
+ def _title_excerpt(path: Path) -> str | None:
+     lines = _read_lines(path)
+     if lines is None:
+         return None
+     return next((line.strip() for line in lines if line.strip()), None)
++
++
++def _semantic_title(title: str | None) -> str | None:
++    if title is None:
++        return None
++    stripped = title.strip()
++    if stripped.startswith("#"):
++        return stripped.lstrip("#").strip() or None
++    return stripped
+diff --git a/conceptledger/render.py b/conceptledger/render.py
+index 2b6b6e8..04e86c9 100644
+--- a/conceptledger/render.py
++++ b/conceptledger/render.py
+@@ -1,10 +1,11 @@
+ from __future__ import annotations
+
++from datetime import datetime
+ from pathlib import Path
+ from typing import Any
+
+ from rich.console import Console
+-from rich.table import Table
++from rich.markdown import Markdown
+ from rich.text import Text
+
+ _LIFECYCLE = ("captured", "idea", "reviewed", "prompt-draft", "approved")
+@@ -12,67 +13,184 @@ _STATE_ORDER = {state: index for index, state in enumerate(_LIFECYCLE)}
+
+
+ def render_dossier(
+-    dossier: dict[str, Any], *, full: bool = False, console: Console | None = None
++    dossier: dict[str, Any],
++    *,
++    full: bool = False,
++    details: bool = False,
++    console: Console | None = None,
+ ) -> None:
+     console = console or Console()
+-    title = dossier["title"] or dossier["id"]
+-    console.print(Text(str(title), style="bold"))
++    render_header(dossier, console)
++    render_summary(dossier, console)
++    render_review(dossier, console)
++    render_drift(dossier, console)
++    render_planning_state(dossier, console)
++    if details:
++        render_details(dossier, console)
++    if full:
++        render_full_artifacts(dossier, console)
++    render_next_action(dossier, console)
++
++
++def render_header(dossier: dict[str, Any], console: Console) -> None:
++    title = dossier.get("title") or dossier.get("id") or "Concept"
++    console.print(
++        Text(str(title), style="bold"), Text(str(dossier.get("state", "unknown")), style="cyan")
++    )
++    console.rule(style="dim")
++
++
++def render_summary(dossier: dict[str, Any], console: Console) -> None:
++    summary = dossier["excerpts"].get("idea_summary") or dossier["excerpts"].get("idea")
++    if summary:
++        console.print(Text("Idea", style="bold"))
++        console.print(Markdown(summary))
++
++
++def render_review(dossier: dict[str, Any], console: Console) -> None:
++    excerpts = dossier["excerpts"]
++    summary = excerpts.get("review_summary")
++    if summary:
++        console.print(Text("Review", style="bold"))
++        console.print(Markdown(summary))
++    questions = excerpts.get("open_questions")
++    if questions:
++        console.print(Text("Open questions", style="bold"))
++        console.print(Markdown(questions))
++
+
+-    metadata = Table.grid(padding=(0, 1))
++def render_drift(dossier: dict[str, Any], console: Console) -> None:
++    if not dossier.get("artifacts", {}).get("review", {}).get("path"):
++        return
++    messages = {
++        "ok": ("✓ Source review is current", "bold green"),
++        "stale": ("! Source changed since review", "bold red"),
++        "unknown": ("? Source revision unavailable", "bold yellow"),
++    }
++    message, style = messages.get(
++        dossier["drift"]["status"], ("? Source revision unavailable", "bold yellow")
++    )
++    console.print(Text("Source review", style="bold"))
++    console.print(Text(message, style=style))
++
++
++def render_planning_state(dossier: dict[str, Any], console: Console) -> None:
++    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
++    if prompt_status == "none":
++        return
++    console.print(Text("Planning", style="bold"))
++    if prompt_status == "draft":
++        console.print("Prompt draft awaiting approval")
++    elif prompt_status == "approved":
++        title = dossier["excerpts"].get("prompt_title")
++        console.print(f"✓ Approved: {title}" if title else "✓ Prompt approved")
++    elif prompt_status == "draft-changed-after-approval":
++        console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
++
++
++def render_next_action(dossier: dict[str, Any], console: Console) -> None:
++    actions = dossier.get("next_actions", [])
++    if actions:
++        console.print(Text("Next", style="bold"))
++        console.print(f"→ {actions[0]}")
++
++
++def render_details(dossier: dict[str, Any], console: Console) -> None:
++    console.print(Text("Details", style="bold"))
+     for label, key in (
+         ("ID", "id"),
+-        ("State", "state"),
+         ("Created", "created_at"),
+         ("Updated", "updated_at"),
+-        ("Project", "project_root"),
++        ("Project root", "project_root"),
++        ("Concept directory", "concept_dir"),
+     ):
+-        metadata.add_row(Text(label, style="bold"), Text(str(dossier.get(key) or "unknown")))
+-    console.print(Text("Metadata", style="bold"))
+-    console.print(metadata)
+-
+-    console.print(Text("Lifecycle", style="bold"))
+-    current = _STATE_ORDER[dossier["state"]]
+-    for index, state in enumerate(_LIFECYCLE):
+-        marker = "[x]" if index <= current else "[ ]"
+-        console.print(Text(f"{marker} {state}"))
++        value = dossier.get(key)
++        if key in {"created_at", "updated_at"}:
++            value = _format_timestamp(value)
++        console.print(f"{label}: {value or 'unknown'}")
+
+     drift = dossier["drift"]
+-    drift_style = {"stale": "bold red", "ok": "bold green", "unknown": "bold yellow"}[
+-        drift["status"]
+-    ]
+-    console.print(Text(f"Drift: {drift['status']}", style=drift_style))
++    console.print(f"Review source revision: {_short_revision(drift.get('review_source_revision'))}")
++    console.print(f"Current HEAD: {_short_revision(drift.get('current_head'))}")
++    current = _STATE_ORDER.get(dossier.get("state"), -1)
++    lifecycle = " · ".join(
++        f"{'[x]' if index <= current else '[ ]'} {state}" for index, state in enumerate(_LIFECYCLE)
++    )
++    console.print(f"Lifecycle: {lifecycle}")
+
+     console.print(Text("Captures", style="bold"))
+-    if dossier["captures"]:
+-        for path in dossier["captures"]:
+-            console.print(Text(f"- {path}"))
++    captures = dossier.get("captures", [])
++    if captures:
++        for path in captures:
++            console.print(f"- {path}")
+     else:
+-        console.print(Text("None"))
++        console.print("None")
+
+     console.print(Text("Artifacts", style="bold"))
+-    artifacts = Table("Artifact", "Path", "Size", "Modified")
++    concept_dir = Path(dossier["concept_dir"])
+     for name, artifact in dossier["artifacts"].items():
+-        artifacts.add_row(
+-            Text(name),
+-            Text(artifact["path"] or "missing"),
+-            Text(str(artifact["size"]) if artifact["size"] is not None else "-"),
+-            Text(artifact["mtime"] or "-"),
+-        )
+-    console.print(artifacts)
++        path = artifact.get("path")
++        relative_path = _relative_artifact_path(path, concept_dir) if path else "missing"
++        console.print(f"{name}: {relative_path}")
++        console.print(f"  Size: {_format_size(artifact.get('size'))}")
++        console.print(f"  Modified: {_format_timestamp(artifact.get('mtime'))}")
+
+-    if full:
+-        console.print(Text("Full artifact contents", style="bold"))
+-        for name, artifact in dossier["artifacts"].items():
+-            path = artifact["path"]
+-            if path is not None:
+-                console.print(Text(name, style="bold"))
+-                console.print(Text(Path(path).read_text(encoding="utf-8"), end=""))
+-    else:
+-        console.print(Text("Excerpts", style="bold"))
+-        for name, excerpt in dossier["excerpts"].items():
+-            console.print(Text(name, style="bold"))
+-            console.print(Text(excerpt if excerpt is not None else "No excerpt available"))
+-
+-    console.print(Text("Next actions", style="bold"))
+-    for action in dossier["next_actions"]:
+-        console.print(Text(f"- {action}"))
++
++def render_full_artifacts(dossier: dict[str, Any], console: Console) -> None:
++    artifacts = dossier["artifacts"]
++    for name in ("idea", "review"):
++        path = artifacts[name].get("path")
++        if path:
++            render_markdown_artifact(name.title(), path, console)
++
++    approved_path = artifacts["prompt"].get("path")
++    draft_path = artifacts["prompt-draft"].get("path")
++    prompt_status = dossier.get("prompt_status", {}).get("status", "none")
++    if approved_path:
++        render_markdown_artifact("Approved prompt", approved_path, console)
++    if draft_path and prompt_status != "approved":
++        if prompt_status == "draft-changed-after-approval":
++            console.print(Text("! Draft differs from approved prompt", style="bold yellow"))
++            render_markdown_artifact("Changed prompt draft", draft_path, console)
++        else:
++            render_markdown_artifact("Prompt draft", draft_path, console)
++
++
++def render_markdown_artifact(title: str, path: str, console: Console) -> None:
++    console.print(Text(title, style="bold"))
++    console.print(Markdown(Path(path).read_text(encoding="utf-8")))
++
++
++def _short_revision(revision: str | None) -> str:
++    return revision[:12] if revision else "unknown"
++
++
++def _format_timestamp(value: str | None) -> str:
++    if not value:
++        return "-"
++    try:
++        timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
++    except ValueError:
++        return value
++    return timestamp.strftime("%Y-%m-%d %H:%M:%S %Z").strip()
++
++
++def _format_size(size: int | None) -> str:
++    if size is None:
++        return "-"
++    if size < 1024:
++        return f"{size} B"
++    value = float(size)
++    for unit in ("KiB", "MiB", "GiB"):
++        value /= 1024
++        if value < 1024 or unit == "GiB":
++            return f"{value:.1f} {unit}"
++    return f"{value:.1f} GiB"
++
++
++def _relative_artifact_path(path: str, concept_dir: Path) -> str:
++    artifact_path = Path(path)
++    try:
++        return str(artifact_path.relative_to(concept_dir))
++    except ValueError:
++        return artifact_path.name
+diff --git a/conceptledger/skills/conceptledger/SKILL.md b/conceptledger/skills/conceptledger/SKILL.md
+index 03d5ae0..d9b8675 100644
+--- a/conceptledger/skills/conceptledger/SKILL.md
++++ b/conceptledger/skills/conceptledger/SKILL.md
+@@ -25,15 +25,19 @@ Do not create an implementation plan while working in Conceptledger unless the u
+
+ ## Start every Conceptledger task
+
+-Run:
++Start with the machine-readable lifecycle check:
+
+ ```bash
+-conceptledger context
++conceptledger status --json
+ ```
+
+-Use the returned project root, concept ID, capture paths, artifact paths, source revision, and next actions. You are expected to inspect the current source tree directly from the project checkout.
++If `state` is `empty`, no concept exists. Ask whether to create one, or run `conceptledger new` when creation is clearly requested. If a concept exists, run:
+
+-If no concept exists, ask the user whether to create one or use `conceptledger new` when creation is clearly requested.
++```bash
++conceptledger context --json
++```
++
++Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and prompt approval status.
+
+ ## Temporary captures
+
+@@ -85,15 +89,35 @@ conceptledger review set --file /tmp/conceptledger-review.md
+ ```
+
+ The review should contain only durable conclusions, not a chat transcript. Include:
++Use this canonical durable structure, leaving a section empty when it has no content:
++
++```markdown
++# Review: <concept>
++
++## Assessment
++Short source-aware conclusion.
++
++## Decisions
++- confirmed: decisions explicitly agreed by the user.
++
++## Constraints
++- Constraints that downstream planning must preserve.
++
++## Open questions
++- Questions that genuinely remain unresolved.
++
++## Source evidence
++- Important files, symbols, revisions, or observations.
++```
++
++Mark decision certainty explicitly:
+
+-- assessment of the original idea,
+-- relevant source observations,
+-- alternatives considered,
+-- decisions or preferred direction,
+-- constraints,
+-- unresolved questions,
+-- important source files/symbols where useful.
++- `confirmed`: the user explicitly agreed to the decision.
++- `provisional`: an agent recommendation or tentative direction, not a settled decision.
++- `implementation-discretion`: an implementation choice delegated within stated constraints.
++- `human-decision-required`: a product or scope choice that needs the user's decision.
+
++Do not promote an agent recommendation to `confirmed` without explicit user agreement. Preserve unresolved choices as `human-decision-required` so downstream planning can ask about them.
+ Conceptledger records the current source Git revision when the review is stored.
+
+ ## Build the downstream prompt
+diff --git a/skills/conceptledger/SKILL.md b/skills/conceptledger/SKILL.md
+index ad3fb93..b74dc90 100644
+--- a/skills/conceptledger/SKILL.md
++++ b/skills/conceptledger/SKILL.md
+@@ -25,19 +25,20 @@ Do not create an implementation plan while working in Conceptledger unless the u
+
+ ## Start every Conceptledger task
+
+-Run:
+-Run:
++Start with the machine-readable lifecycle check:
+
+ ```bash
+-conceptledger context
+-conceptledger view --json
++conceptledger status --json
+ ```
+
+-Use `context` as the agent handoff payload: it provides the project root, concept ID, capture and artifact paths, source revision, and next actions. `view --json` is the concept presentation payload for agents; it adds metadata, artifact details, drift, and excerpts while `context` retains its existing handoff contract. The equivalent global form is `conceptledger --json view`.
++If `state` is `empty`, no concept exists. Ask whether to create one, or run `conceptledger new` when creation is clearly requested. If a concept exists, run:
+
+-You are expected to inspect the current source tree directly from the project checkout.
++```bash
++conceptledger context --json
++```
++
++Use `context` as the agent handoff payload for project root, concept ID, capture and artifact paths, source revision, and next actions. Inspect the current source tree directly from the project checkout. Use `view --json` only when a richer presentation dossier is needed; it adds artifact metadata, source drift, semantic excerpts, and prompt approval status.
+
+-If no concept exists, ask the user whether to create one or use `conceptledger new` when creation is clearly requested.
+
+ ## Temporary captures
+
+@@ -89,15 +90,35 @@ conceptledger review set --file /tmp/conceptledger-review.md
+ ```
+
+ The review should contain only durable conclusions, not a chat transcript. Include:
++Use this canonical durable structure, leaving a section empty when it has no content:
++
++```markdown
++# Review: <concept>
++
++## Assessment
++Short source-aware conclusion.
++
++## Decisions
++- confirmed: decisions explicitly agreed by the user.
++
++## Constraints
++- Constraints that downstream planning must preserve.
++
++## Open questions
++- Questions that genuinely remain unresolved.
++
++## Source evidence
++- Important files, symbols, revisions, or observations.
++```
++
++Mark decision certainty explicitly:
+
+-- assessment of the original idea,
+-- relevant source observations,
+-- alternatives considered,
+-- decisions or preferred direction,
+-- constraints,
+-- unresolved questions,
+-- important source files/symbols where useful.
++- `confirmed`: the user explicitly agreed to the decision.
++- `provisional`: an agent recommendation or tentative direction, not a settled decision.
++- `implementation-discretion`: an implementation choice delegated within stated constraints.
++- `human-decision-required`: a product or scope choice that needs the user's decision.
+
++Do not promote an agent recommendation to `confirmed` without explicit user agreement. Preserve unresolved choices as `human-decision-required` so downstream planning can ask about them.
+ Conceptledger records the current source Git revision when the review is stored.
+
+ ## Build the downstream prompt
+diff --git a/tests/test_cli_output.py b/tests/test_cli_output.py
+index 668c438..d465835 100644
+--- a/tests/test_cli_output.py
++++ b/tests/test_cli_output.py
+@@ -101,8 +101,27 @@ def test_global_and_per_command_json_flags_are_compatible(tmp_path: Path, monkey
+         "source_revision",
+         "concept_id",
+         "state",
++        "prompt_status",
+         "concept_dir",
+         "captures",
+         "artifacts",
+         "next_actions",
+     }
++
++
++def test_status_json_guides_first_use_when_no_concepts_exist(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    runner = CliRunner()
++
++    global_json = runner.invoke(cli.app, ["--json", "status"])
++    local_json = runner.invoke(cli.app, ["status", "--json"])
++
++    assert global_json.exit_code == local_json.exit_code == 0
++    expected = {
++        "state": "empty",
++        "active_concept": None,
++        "next_actions": ["Create a concept with `conceptledger new`."],
++    }
++    assert json.loads(global_json.output) == expected
++    assert json.loads(local_json.output) == expected
+diff --git a/tests/test_excerpts.py b/tests/test_excerpts.py
+index 8ad55f1..6fca170 100644
+--- a/tests/test_excerpts.py
++++ b/tests/test_excerpts.py
+@@ -62,6 +62,41 @@ def test_review_excerpt_falls_back_to_first_ten_lines(tmp_path: Path) -> None:
+     assert extract_excerpts(concept)["review"] == "\n".join(lines[:10])
+
+
++@pytest.mark.parametrize(
++    "heading",
++    ["Assessment", "Executive verdict", "Preferred direction", "Conclusion", "Summary"],
++)
++def test_review_summary_and_open_questions_are_semantic(tmp_path: Path, heading: str) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    (concept / "review.md").write_text(
++        f"# Review: Example\n\n## {heading}\nA useful conclusion.\n\n"
++        "## Open questions\n\n- Which export shape is required?\n",
++        encoding="utf-8",
++    )
++
++    excerpts = extract_excerpts(concept)
++
++    assert excerpts["review_summary"] == "A useful conclusion."
++    assert excerpts["open_questions"] == "- Which export shape is required?"
++    assert excerpts["review"] == "- Which export shape is required?"
++
++
++def test_legacy_review_summary_falls_back_to_first_body_paragraph(tmp_path: Path) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    (concept / "review.md").write_text(
++        "# Review\n\nThis older review has no canonical assessment heading.\n\n"
++        "## Decision\nA later paragraph.\n",
++        encoding="utf-8",
++    )
++
++    excerpts = extract_excerpts(concept)
++
++    assert excerpts["review_summary"] == "This older review has no canonical assessment heading."
++    assert excerpts["open_questions"] is None
++
++
+ def test_prompt_excerpts_use_first_nonempty_title_line(tmp_path: Path) -> None:
+     concept = tmp_path / "concept"
+     concept.mkdir()
+@@ -73,6 +108,24 @@ def test_prompt_excerpts_use_first_nonempty_title_line(tmp_path: Path) -> None:
+     assert excerpts["prompt"] == "# Approved title"
+
+
++def test_semantic_idea_summary_and_prompt_titles_are_exposed(tmp_path: Path) -> None:
++    concept = tmp_path / "concept"
++    concept.mkdir()
++    (concept / "idea.md").write_text(
++        "# Idea\n\nThe key problem is hard to inspect.\n", encoding="utf-8"
++    )
++    (concept / "prompt.draft.md").write_text("\n# Plan: Draft title\n\nBody\n", encoding="utf-8")
++    (concept / "prompt.md").write_text("# Plan: Approved title\n\nBody\n", encoding="utf-8")
++
++    excerpts = extract_excerpts(concept)
++
++    assert excerpts["idea_summary"] == "The key problem is hard to inspect."
++    assert excerpts["prompt_draft_title"] == "Plan: Draft title"
++    assert excerpts["prompt_title"] == "Plan: Approved title"
++    assert excerpts["prompt-draft"] == "# Plan: Draft title"
++    assert excerpts["prompt"] == "# Plan: Approved title"
++
++
+ def test_missing_artifacts_have_no_excerpt(tmp_path: Path) -> None:
+     excerpts = extract_excerpts(tmp_path / "concept")
+
+@@ -81,4 +134,9 @@ def test_missing_artifacts_have_no_excerpt(tmp_path: Path) -> None:
+         "review": None,
+         "prompt-draft": None,
+         "prompt": None,
++        "idea_summary": None,
++        "review_summary": None,
++        "open_questions": None,
++        "prompt_draft_title": None,
++        "prompt_title": None,
+     }
+diff --git a/tests/test_view.py b/tests/test_view.py
+index e743483..affce47 100644
+--- a/tests/test_view.py
++++ b/tests/test_view.py
+@@ -9,7 +9,7 @@ from typer.testing import CliRunner
+
+ from conceptledger import cli
+ from conceptledger.models import Paths
+-from conceptledger.store import new_concept, write_artifact
++from conceptledger.store import approve_prompt, new_concept, write_artifact
+
+
+ def _paths(tmp_path: Path) -> Paths:
+@@ -41,40 +41,218 @@ def test_view_json_emits_dossier_and_defaults_to_active_concept(
+     assert dossier["state"] == "idea"
+     assert dossier["artifacts"]["idea"]["size"] > 0
+     assert dossier["excerpts"]["idea"] == "A short summary."
++    assert dossier["excerpts"]["idea_summary"] == "A short summary."
++    assert dossier["prompt_status"] == {"status": "none", "draft_matches_approved": None}
++    assert {
++        "project_root",
++        "source_revision",
++        "concept_id",
++        "state",
++        "concept_dir",
++        "captures",
++        "artifacts",
++        "next_actions",
++        "id",
++        "title",
++        "created_at",
++        "updated_at",
++        "drift",
++        "excerpts",
++    } <= dossier.keys()
++    assert {
++        "idea",
++        "review",
++        "prompt-draft",
++        "prompt",
++        "idea_summary",
++        "review_summary",
++        "open_questions",
++        "prompt_draft_title",
++        "prompt_title",
++    } == set(dossier["excerpts"])
+     assert set(dossier["drift"]) == {"review_source_revision", "current_head", "status"}
+
+
+-def test_view_renders_dossier_and_full_artifact_contents(tmp_path: Path, monkeypatch) -> None:
++def test_view_renders_semantic_dashboard_and_full_artifact_contents(
++    tmp_path: Path, monkeypatch
++) -> None:
+     paths = _paths(tmp_path)
+     concept_id = new_concept(paths, title="Readable view")
+     write_artifact(
+         paths,
+         concept_id,
+         "idea",
+-        "# Idea\n\nShort excerpt.\n\n## Details\nComplete artifact body.\n",
++        "# Idea\n\nShort excerpt.\n\n## Details\nComplete artifact body.\n\n"
++        "- First item.\n\n```python\nprint('rendered')\n```\n" + "content " * 150,
++    )
++    write_artifact(
++        paths,
++        concept_id,
++        "review",
++        "# Review\n\n## Assessment\nUseful conclusion.\n\n## Open questions\n- Export format?\n",
++        record_revision=True,
++    )
++    write_artifact(
++        paths, concept_id, "prompt-draft", "# Plan: Useful concept\n\nPlanning prompt.\n"
+     )
++    approve_prompt(paths, concept_id)
+     monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
+     runner = CliRunner()
+
+-    excerpt_output = StringIO()
+-    monkeypatch.setattr(cli, "console", Console(file=excerpt_output, force_terminal=False))
+-    excerpt_result = runner.invoke(cli.app, ["view"])
+-    assert excerpt_result.exit_code == 0, excerpt_result.output
+-    rendered = excerpt_output.getvalue()
+-    assert "Lifecycle" in rendered
+-    assert "Drift: unknown" in rendered
+-    assert "Captures" in rendered
+-    assert "Artifacts" in rendered
+-    assert "Excerpts" in rendered
+-    assert "Short excerpt." in rendered
+-    assert "Complete artifact body." not in rendered
+-    assert "Next actions" in rendered
++    for width in (80, 120):
++        default_output = StringIO()
++        monkeypatch.setattr(
++            cli,
++            "console",
++            Console(file=default_output, width=width, force_terminal=False),
++        )
++        result = runner.invoke(cli.app, ["view"])
++        assert result.exit_code == 0, result.output
++        rendered = default_output.getvalue()
++        assert "Readable view" in rendered and "approved" in rendered
++        assert "Idea" in rendered and "Short excerpt." in rendered
++        assert "Review" in rendered and "Useful conclusion." in rendered
++        assert "Open questions" in rendered and "Export format?" in rendered
++        assert "Source review" in rendered and "Source revision unavailable" in rendered
++        assert "Planning" in rendered and "✓ Approved: Plan: Useful concept" in rendered
++        assert "Next" in rendered and "ready for downstream planning" in rendered
++        assert "Project root" not in rendered
++        assert "Concept directory" not in rendered
++        assert str(paths.concepts_root) not in rendered
++        assert "Captures" not in rendered
++        assert "Lifecycle" not in rendered
++        assert "Artifacts" not in rendered
++        assert "Size" not in rendered and "Modified" not in rendered
++        assert "prompt-draft" not in rendered
++        assert "Complete artifact body." not in rendered
++        assert max(map(len, rendered.splitlines())) <= width
++
++        details_output = StringIO()
++        monkeypatch.setattr(
++            cli,
++            "console",
++            Console(file=details_output, width=width, force_terminal=False),
++        )
++        details_result = runner.invoke(cli.app, ["view", "--details"])
++        assert details_result.exit_code == 0, details_result.output
++        detailed = details_output.getvalue()
++        assert "Details" in detailed
++        compact_details = "".join(detailed.split())
++        assert f"ID: {concept_id}" in detailed
++        assert f"Projectroot:{tmp_path}" in compact_details
++        assert f"Conceptdirectory:{paths.concept_dir(concept_id)}" in compact_details
++        assert "Review source revision:" in detailed
++        assert "Current HEAD:" in detailed
++        assert "Lifecycle:" in detailed
++        assert "Captures" in detailed and "None" in detailed
++        assert "Artifacts" in detailed
++        assert "idea: idea.md" in detailed
++        assert "Size: 1.3 KiB" in detailed
++        assert str(paths.concept_dir(concept_id) / "idea.md") not in detailed
++        assert "Modified:" in detailed
++        modified_line = next(line for line in detailed.splitlines() if "Modified:" in line)
++        assert "." not in modified_line
++        assert "prompt-draft" in detailed
++        assert max(map(len, detailed.splitlines())) <= width
+
+     full_output = StringIO()
+     monkeypatch.setattr(cli, "console", Console(file=full_output, force_terminal=False))
+     full_result = runner.invoke(cli.app, ["view", "--full"])
+     assert full_result.exit_code == 0, full_result.output
+     full_rendered = full_output.getvalue()
+-    assert "Full artifact contents" in full_rendered
++    assert "Approved prompt" in full_rendered
+     assert "Complete artifact body." in full_rendered
++    assert "• First item." in full_rendered
++    assert "print('rendered')" in full_rendered
++    assert "```python" not in full_rendered
++    assert "Planning prompt." in full_rendered
++    assert full_rendered.count("Planning prompt.") == 1
++    assert "Prompt draft" not in full_rendered
++    assert "# Idea" not in full_rendered
++    assert "## Details" not in full_rendered
+     assert "Excerpts" not in full_rendered
++
++    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Changed\n\nChanged draft content.\n")
++    changed_output = StringIO()
++    monkeypatch.setattr(cli, "console", Console(file=changed_output, force_terminal=False))
++    changed_result = runner.invoke(cli.app, ["view", "--full"])
++    assert changed_result.exit_code == 0, changed_result.output
++    changed_rendered = changed_output.getvalue()
++    assert "Draft differs from approved prompt" in changed_rendered
++    assert "Approved prompt" in changed_rendered
++    assert "Changed prompt draft" in changed_rendered
++    assert "Planning prompt." in changed_rendered
++    assert "Changed draft content." in changed_rendered
++
++
++def test_full_view_shows_draft_when_no_approved_prompt_exists(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Draft only")
++    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Draft only\n\nDraft body.\n")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    output = StringIO()
++    monkeypatch.setattr(cli, "console", Console(file=output, force_terminal=False))
++
++    result = CliRunner().invoke(cli.app, ["view", "--full"])
++
++    assert result.exit_code == 0, result.output
++    assert "Prompt draft" in output.getvalue()
++    assert "Draft body." in output.getvalue()
++    assert "Approved prompt" not in output.getvalue()
++
++
++def test_view_omits_empty_review_and_planning_sections(tmp_path: Path, monkeypatch) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Idea only")
++    write_artifact(paths, concept_id, "idea", "# Idea\n\nA useful summary.\n")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    output = StringIO()
++    monkeypatch.setattr(cli, "console", Console(file=output, force_terminal=False, width=80))
++
++    result = CliRunner().invoke(cli.app, ["view"])
++
++    assert result.exit_code == 0, result.output
++    rendered = output.getvalue()
++    assert "A useful summary." in rendered
++    assert "Next" in rendered
++    assert "Review" not in rendered
++    assert "Open questions" not in rendered
++    assert "Source review" not in rendered
++    assert "Planning" not in rendered
++
++
++def test_view_json_reports_prompt_relationship_without_removing_dossier_fields(
++    tmp_path: Path, monkeypatch
++) -> None:
++    paths = _paths(tmp_path)
++    concept_id = new_concept(paths, title="Prompt state")
++    monkeypatch.setattr(cli, "load_paths", lambda _root: paths)
++    runner = CliRunner()
++
++    def prompt_status() -> dict[str, object]:
++        result = runner.invoke(cli.app, ["view", "--json"])
++        assert result.exit_code == 0, result.output
++        return json.loads(result.output)
++
++    dossier = prompt_status()
++    assert dossier["prompt_status"] == {"status": "none", "draft_matches_approved": None}
++    assert dossier["artifacts"]["idea"]["size"] is None
++    assert dossier["excerpts"]["idea"] is None
++
++    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Draft\n")
++    assert prompt_status()["prompt_status"] == {
++        "status": "draft",
++        "draft_matches_approved": None,
++    }
++
++    write_artifact(paths, concept_id, "prompt", "# Plan: Draft\n")
++    assert prompt_status()["prompt_status"] == {
++        "status": "approved",
++        "draft_matches_approved": True,
++    }
++
++    write_artifact(paths, concept_id, "prompt-draft", "# Plan: Changed\n")
++    assert prompt_status()["prompt_status"] == {
++        "status": "draft-changed-after-approval",
++        "draft_matches_approved": False,
++    }
