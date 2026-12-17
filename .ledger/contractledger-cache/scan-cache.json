@@ -8,9 +8,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "dossier"
-          ],
+          "annotated_parameters": ["dossier"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -22,9 +20,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 14,
-          "parameters": [
-            "dossier"
-          ],
+          "parameters": ["dossier"],
           "path": "conceptledger/export.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -58,10 +54,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "annotated_parameters": ["paths", "concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -73,10 +66,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 16,
-          "parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "parameters": ["paths", "concept_id"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -108,9 +98,7 @@
           "symbol": "conceptledger/store.py:_meta_path"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -122,9 +110,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 20,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -150,10 +136,7 @@
           "symbol": "conceptledger/store.py:_read_meta"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "annotated_parameters": ["paths", "concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -165,10 +148,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 43,
-          "parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "parameters": ["paths", "concept_id"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -200,10 +180,7 @@
           "symbol": "conceptledger/store.py:concept_meta"
         },
         {
-          "annotated_parameters": [
-            "path",
-            "values"
-          ],
+          "annotated_parameters": ["path", "values"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -215,10 +192,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 48,
-          "parameters": [
-            "path",
-            "values"
-          ],
+          "parameters": ["path", "values"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -250,10 +224,7 @@
           "symbol": "conceptledger/store.py:_write_meta"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "title"
-          ],
+          "annotated_parameters": ["paths", "title"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -265,10 +236,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 59,
-          "parameters": [
-            "paths",
-            "title"
-          ],
+          "parameters": ["paths", "title"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -300,9 +268,7 @@
           "symbol": "conceptledger/store.py:new_concept"
         },
         {
-          "annotated_parameters": [
-            "value"
-          ],
+          "annotated_parameters": ["value"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -314,9 +280,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 79,
-          "parameters": [
-            "value"
-          ],
+          "parameters": ["value"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -342,9 +306,7 @@
           "symbol": "conceptledger/store.py:_is_concept_id"
         },
         {
-          "annotated_parameters": [
-            "paths"
-          ],
+          "annotated_parameters": ["paths"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -356,9 +318,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 90,
-          "parameters": [
-            "paths"
-          ],
+          "parameters": ["paths"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -384,10 +344,7 @@
           "symbol": "conceptledger/store.py:list_concepts"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "annotated_parameters": ["paths", "concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -399,10 +356,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 117,
-          "parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "parameters": ["paths", "concept_id"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -434,9 +388,7 @@
           "symbol": "conceptledger/store.py:set_active"
         },
         {
-          "annotated_parameters": [
-            "paths"
-          ],
+          "annotated_parameters": ["paths"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -448,9 +400,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 123,
-          "parameters": [
-            "paths"
-          ],
+          "parameters": ["paths"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -476,10 +426,7 @@
           "symbol": "conceptledger/store.py:get_active"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "selector"
-          ],
+          "annotated_parameters": ["paths", "selector"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -491,10 +438,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 135,
-          "parameters": [
-            "paths",
-            "selector"
-          ],
+          "parameters": ["paths", "selector"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -526,10 +470,7 @@
           "symbol": "conceptledger/store.py:select_concept"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "selector"
-          ],
+          "annotated_parameters": ["paths", "selector"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -541,10 +482,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 147,
-          "parameters": [
-            "paths",
-            "selector"
-          ],
+          "parameters": ["paths", "selector"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -576,9 +514,7 @@
           "symbol": "conceptledger/store.py:resolve_concept"
         },
         {
-          "annotated_parameters": [
-            "concept_dir"
-          ],
+          "annotated_parameters": ["concept_dir"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -590,9 +526,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 159,
-          "parameters": [
-            "concept_dir"
-          ],
+          "parameters": ["concept_dir"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -618,11 +552,7 @@
           "symbol": "conceptledger/store.py:concept_state"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id",
-            "artifact"
-          ],
+          "annotated_parameters": ["paths", "concept_id", "artifact"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -634,11 +564,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 171,
-          "parameters": [
-            "paths",
-            "concept_id",
-            "artifact"
-          ],
+          "parameters": ["paths", "concept_id", "artifact"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -676,9 +602,7 @@
           "symbol": "conceptledger/store.py:artifact_path"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -690,9 +614,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 185,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -718,11 +640,7 @@
           "symbol": "conceptledger/store.py:_artifact_sha256"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id",
-            "meta"
-          ],
+          "annotated_parameters": ["paths", "concept_id", "meta"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -734,11 +652,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 191,
-          "parameters": [
-            "paths",
-            "concept_id",
-            "meta"
-          ],
+          "parameters": ["paths", "concept_id", "meta"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -850,10 +764,7 @@
           "symbol": "conceptledger/store.py:write_artifact"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "annotated_parameters": ["paths", "concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -865,10 +776,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 245,
-          "parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "parameters": ["paths", "concept_id"],
           "path": "conceptledger/store.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -900,9 +808,7 @@
           "symbol": "conceptledger/store.py:approve_concept"
         },
         {
-          "annotated_parameters": [
-            "project_root"
-          ],
+          "annotated_parameters": ["project_root"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -914,14 +820,10 @@
           "is_public": true,
           "kind": "function",
           "lineno": 271,
-          "parameters": [
-            "project_root"
-          ],
+          "parameters": ["project_root"],
           "path": "conceptledger/store.py",
           "purity_facts": {
-            "known_effectful_calls": [
-              "subprocess.run"
-            ],
+            "known_effectful_calls": ["subprocess.run"],
             "mutates_self": false,
             "writes_global": false
           },
@@ -959,9 +861,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "project_root"
-          ],
+          "annotated_parameters": ["project_root"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -973,9 +873,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 38,
-          "parameters": [
-            "project_root"
-          ],
+          "parameters": ["project_root"],
           "path": "conceptledger/project.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1001,9 +899,7 @@
           "symbol": "conceptledger/project.py:_canonical_locator"
         },
         {
-          "annotated_parameters": [
-            "external_root"
-          ],
+          "annotated_parameters": ["external_root"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1015,9 +911,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 49,
-          "parameters": [
-            "external_root"
-          ],
+          "parameters": ["external_root"],
           "path": "conceptledger/project.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1043,10 +937,7 @@
           "symbol": "conceptledger/project.py:_new_registration"
         },
         {
-          "annotated_parameters": [
-            "manifest",
-            "registration"
-          ],
+          "annotated_parameters": ["manifest", "registration"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1058,10 +949,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 57,
-          "parameters": [
-            "manifest",
-            "registration"
-          ],
+          "parameters": ["manifest", "registration"],
           "path": "conceptledger/project.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1093,10 +981,7 @@
           "symbol": "conceptledger/project.py:_with_registration"
         },
         {
-          "annotated_parameters": [
-            "registration",
-            "requested_external_root"
-          ],
+          "annotated_parameters": ["registration", "requested_external_root"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1108,10 +993,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 71,
-          "parameters": [
-            "registration",
-            "requested_external_root"
-          ],
+          "parameters": ["registration", "requested_external_root"],
           "path": "conceptledger/project.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1143,9 +1025,7 @@
           "symbol": "conceptledger/project.py:_validate_existing_registration"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1157,9 +1037,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 92,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/project.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1185,10 +1063,7 @@
           "symbol": "conceptledger/project.py:_validate_concept_config"
         },
         {
-          "annotated_parameters": [
-            "project_root",
-            "external_root"
-          ],
+          "annotated_parameters": ["project_root", "external_root"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1200,10 +1075,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 105,
-          "parameters": [
-            "project_root",
-            "external_root"
-          ],
+          "parameters": ["project_root", "external_root"],
           "path": "conceptledger/project.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1235,10 +1107,7 @@
           "symbol": "conceptledger/project.py:init_project"
         },
         {
-          "annotated_parameters": [
-            "start",
-            "initialize_work"
-          ],
+          "annotated_parameters": ["start", "initialize_work"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1250,10 +1119,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 174,
-          "parameters": [
-            "start",
-            "initialize_work"
-          ],
+          "parameters": ["start", "initialize_work"],
           "path": "conceptledger/project.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1293,9 +1159,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "concept_dir"
-          ],
+          "annotated_parameters": ["concept_dir"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1307,9 +1171,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 15,
-          "parameters": [
-            "concept_dir"
-          ],
+          "parameters": ["concept_dir"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1335,9 +1197,7 @@
           "symbol": "conceptledger/excerpts.py:extract_excerpts"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1349,9 +1209,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 33,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1377,9 +1235,7 @@
           "symbol": "conceptledger/excerpts.py:_read_lines"
         },
         {
-          "annotated_parameters": [
-            "lines"
-          ],
+          "annotated_parameters": ["lines"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1391,9 +1247,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 39,
-          "parameters": [
-            "lines"
-          ],
+          "parameters": ["lines"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1419,11 +1273,7 @@
           "symbol": "conceptledger/excerpts.py:_headings"
         },
         {
-          "annotated_parameters": [
-            "lines",
-            "headings",
-            "index"
-          ],
+          "annotated_parameters": ["lines", "headings", "index"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1435,11 +1285,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 50,
-          "parameters": [
-            "lines",
-            "headings",
-            "index"
-          ],
+          "parameters": ["lines", "headings", "index"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1477,9 +1323,7 @@
           "symbol": "conceptledger/excerpts.py:_section"
         },
         {
-          "annotated_parameters": [
-            "lines"
-          ],
+          "annotated_parameters": ["lines"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1491,9 +1335,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 61,
-          "parameters": [
-            "lines"
-          ],
+          "parameters": ["lines"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1519,9 +1361,7 @@
           "symbol": "conceptledger/excerpts.py:_first_paragraph"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1533,9 +1373,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 72,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1561,9 +1399,7 @@
           "symbol": "conceptledger/excerpts.py:_idea_excerpt"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1575,9 +1411,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 91,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1603,9 +1437,7 @@
           "symbol": "conceptledger/excerpts.py:_review_excerpt"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1617,9 +1449,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 102,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1645,9 +1475,7 @@
           "symbol": "conceptledger/excerpts.py:_review_summary"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1659,9 +1487,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 121,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1687,9 +1513,7 @@
           "symbol": "conceptledger/excerpts.py:_open_questions"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1701,9 +1525,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 134,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1729,9 +1551,7 @@
           "symbol": "conceptledger/excerpts.py:_title_excerpt"
         },
         {
-          "annotated_parameters": [
-            "title"
-          ],
+          "annotated_parameters": ["title"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1743,9 +1563,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 141,
-          "parameters": [
-            "title"
-          ],
+          "parameters": ["title"],
           "path": "conceptledger/excerpts.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1860,12 +1678,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "dossier",
-            "full",
-            "details",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "full", "details", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1877,12 +1690,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 15,
-          "parameters": [
-            "dossier",
-            "full",
-            "details",
-            "console"
-          ],
+          "parameters": ["dossier", "full", "details", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1926,10 +1734,7 @@
           "symbol": "conceptledger/render.py:render_dossier"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1941,10 +1746,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 36,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -1976,10 +1778,7 @@
           "symbol": "conceptledger/render.py:render_header"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -1991,10 +1790,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 44,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2026,10 +1822,7 @@
           "symbol": "conceptledger/render.py:render_summary"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2041,10 +1834,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 51,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2076,10 +1866,7 @@
           "symbol": "conceptledger/render.py:render_review"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2091,10 +1878,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 63,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2126,10 +1910,7 @@
           "symbol": "conceptledger/render.py:render_drift"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2141,10 +1922,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 78,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2176,10 +1954,7 @@
           "symbol": "conceptledger/render.py:render_readiness"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2191,10 +1966,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 87,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2226,10 +1998,7 @@
           "symbol": "conceptledger/render.py:render_planning_state"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2241,10 +2010,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 101,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2276,10 +2042,7 @@
           "symbol": "conceptledger/render.py:render_next_action"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2291,10 +2054,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 108,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2326,10 +2086,7 @@
           "symbol": "conceptledger/render.py:render_details"
         },
         {
-          "annotated_parameters": [
-            "dossier",
-            "console"
-          ],
+          "annotated_parameters": ["dossier", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2341,10 +2098,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 149,
-          "parameters": [
-            "dossier",
-            "console"
-          ],
+          "parameters": ["dossier", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2376,11 +2130,7 @@
           "symbol": "conceptledger/render.py:render_full_artifacts"
         },
         {
-          "annotated_parameters": [
-            "title",
-            "path",
-            "console"
-          ],
+          "annotated_parameters": ["title", "path", "console"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2392,11 +2142,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 169,
-          "parameters": [
-            "title",
-            "path",
-            "console"
-          ],
+          "parameters": ["title", "path", "console"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2434,9 +2180,7 @@
           "symbol": "conceptledger/render.py:render_markdown_artifact"
         },
         {
-          "annotated_parameters": [
-            "revision"
-          ],
+          "annotated_parameters": ["revision"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2448,9 +2192,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 174,
-          "parameters": [
-            "revision"
-          ],
+          "parameters": ["revision"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2476,9 +2218,7 @@
           "symbol": "conceptledger/render.py:_short_revision"
         },
         {
-          "annotated_parameters": [
-            "value"
-          ],
+          "annotated_parameters": ["value"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2490,9 +2230,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 178,
-          "parameters": [
-            "value"
-          ],
+          "parameters": ["value"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2518,9 +2256,7 @@
           "symbol": "conceptledger/render.py:_format_timestamp"
         },
         {
-          "annotated_parameters": [
-            "size"
-          ],
+          "annotated_parameters": ["size"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2532,9 +2268,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 188,
-          "parameters": [
-            "size"
-          ],
+          "parameters": ["size"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2560,10 +2294,7 @@
           "symbol": "conceptledger/render.py:_format_size"
         },
         {
-          "annotated_parameters": [
-            "path",
-            "concept_dir"
-          ],
+          "annotated_parameters": ["path", "concept_dir"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2575,10 +2306,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 201,
-          "parameters": [
-            "path",
-            "concept_dir"
-          ],
+          "parameters": ["path", "concept_dir"],
           "path": "conceptledger/render.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2625,10 +2353,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "annotated_parameters": ["paths", "concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2640,10 +2365,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 14,
-          "parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "parameters": ["paths", "concept_id"],
           "path": "conceptledger/captures.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2675,11 +2397,7 @@
           "symbol": "conceptledger/captures.py:list_captures"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id",
-            "source"
-          ],
+          "annotated_parameters": ["paths", "concept_id", "source"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2691,11 +2409,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 22,
-          "parameters": [
-            "paths",
-            "concept_id",
-            "source"
-          ],
+          "parameters": ["paths", "concept_id", "source"],
           "path": "conceptledger/captures.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2733,11 +2447,7 @@
           "symbol": "conceptledger/captures.py:add_capture"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id",
-            "camera"
-          ],
+          "annotated_parameters": ["paths", "concept_id", "camera"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2749,16 +2459,10 @@
           "is_public": true,
           "kind": "function",
           "lineno": 44,
-          "parameters": [
-            "paths",
-            "concept_id",
-            "camera"
-          ],
+          "parameters": ["paths", "concept_id", "camera"],
           "path": "conceptledger/captures.py",
           "purity_facts": {
-            "known_effectful_calls": [
-              "subprocess.run"
-            ],
+            "known_effectful_calls": ["subprocess.run"],
             "mutates_self": false,
             "writes_global": false
           },
@@ -2793,10 +2497,7 @@
           "symbol": "conceptledger/captures.py:camera_capture"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "annotated_parameters": ["paths", "concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2808,10 +2509,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 70,
-          "parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "parameters": ["paths", "concept_id"],
           "path": "conceptledger/captures.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2851,9 +2549,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2865,9 +2561,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 16,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "conceptledger/context.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2893,10 +2587,7 @@
           "symbol": "conceptledger/context.py:_sha256"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "annotated_parameters": ["paths", "concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2908,10 +2599,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 22,
-          "parameters": [
-            "paths",
-            "concept_id"
-          ],
+          "parameters": ["paths", "concept_id"],
           "path": "conceptledger/context.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2943,10 +2631,7 @@
           "symbol": "conceptledger/context.py:assess_concept"
         },
         {
-          "annotated_parameters": [
-            "concept_dir",
-            "assessment"
-          ],
+          "annotated_parameters": ["concept_dir", "assessment"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -2958,10 +2643,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 131,
-          "parameters": [
-            "concept_dir",
-            "assessment"
-          ],
+          "parameters": ["concept_dir", "assessment"],
           "path": "conceptledger/context.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -2993,9 +2675,7 @@
           "symbol": "conceptledger/context.py:_concept_status"
         },
         {
-          "annotated_parameters": [
-            "assessment"
-          ],
+          "annotated_parameters": ["assessment"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3007,9 +2687,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 156,
-          "parameters": [
-            "assessment"
-          ],
+          "parameters": ["assessment"],
           "path": "conceptledger/context.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3035,11 +2713,7 @@
           "symbol": "conceptledger/context.py:_next_actions"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "concept_id",
-            "assessment"
-          ],
+          "annotated_parameters": ["paths", "concept_id", "assessment"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3051,11 +2725,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 171,
-          "parameters": [
-            "paths",
-            "concept_id",
-            "assessment"
-          ],
+          "parameters": ["paths", "concept_id", "assessment"],
           "path": "conceptledger/context.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3093,10 +2763,7 @@
           "symbol": "conceptledger/context.py:_context_payload"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "selector"
-          ],
+          "annotated_parameters": ["paths", "selector"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3108,10 +2775,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 206,
-          "parameters": [
-            "paths",
-            "selector"
-          ],
+          "parameters": ["paths", "selector"],
           "path": "conceptledger/context.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3143,10 +2807,7 @@
           "symbol": "conceptledger/context.py:build_context"
         },
         {
-          "annotated_parameters": [
-            "paths",
-            "selector"
-          ],
+          "annotated_parameters": ["paths", "selector"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3158,10 +2819,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 212,
-          "parameters": [
-            "paths",
-            "selector"
-          ],
+          "parameters": ["paths", "selector"],
           "path": "conceptledger/context.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3281,9 +2939,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 15,
-          "parameters": [
-            "self"
-          ],
+          "parameters": ["self"],
           "path": "conceptledger/models.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3293,9 +2949,7 @@
           "qualname": "Paths.concepts_root",
           "return_annotated": true,
           "signature": {
-            "decorators": [
-              "Name(id='property', ctx=Load())"
-            ],
+            "decorators": ["Name(id='property', ctx=Load())"],
             "kind": "method",
             "parameters": [
               {
@@ -3323,9 +2977,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 19,
-          "parameters": [
-            "self"
-          ],
+          "parameters": ["self"],
           "path": "conceptledger/models.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3335,9 +2987,7 @@
           "qualname": "Paths.active_path",
           "return_annotated": true,
           "signature": {
-            "decorators": [
-              "Name(id='property', ctx=Load())"
-            ],
+            "decorators": ["Name(id='property', ctx=Load())"],
             "kind": "method",
             "parameters": [
               {
@@ -3353,9 +3003,7 @@
           "symbol": "conceptledger/models.py:Paths.active_path"
         },
         {
-          "annotated_parameters": [
-            "concept_id"
-          ],
+          "annotated_parameters": ["concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3367,10 +3015,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 22,
-          "parameters": [
-            "self",
-            "concept_id"
-          ],
+          "parameters": ["self", "concept_id"],
           "path": "conceptledger/models.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3402,9 +3047,7 @@
           "symbol": "conceptledger/models.py:Paths.concept_dir"
         },
         {
-          "annotated_parameters": [
-            "concept_id"
-          ],
+          "annotated_parameters": ["concept_id"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3416,10 +3059,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 25,
-          "parameters": [
-            "self",
-            "concept_id"
-          ],
+          "parameters": ["self", "concept_id"],
           "path": "conceptledger/models.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3503,9 +3143,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "value"
-          ],
+          "annotated_parameters": ["value"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3517,9 +3155,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 51,
-          "parameters": [
-            "value"
-          ],
+          "parameters": ["value"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3545,11 +3181,7 @@
           "symbol": "conceptledger/cli.py:_version_callback"
         },
         {
-          "annotated_parameters": [
-            "ctx",
-            "version",
-            "json_output"
-          ],
+          "annotated_parameters": ["ctx", "version", "json_output"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -3561,11 +3193,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 58,
-          "parameters": [
-            "ctx",
-            "version",
-            "json_output"
-          ],
+          "parameters": ["ctx", "version", "json_output"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3605,9 +3233,7 @@
           "symbol": "conceptledger/cli.py:main_callback"
         },
         {
-          "annotated_parameters": [
-            "external_root"
-          ],
+          "annotated_parameters": ["external_root"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -3619,9 +3245,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 74,
-          "parameters": [
-            "external_root"
-          ],
+          "parameters": ["external_root"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3649,9 +3273,7 @@
           "symbol": "conceptledger/cli.py:init"
         },
         {
-          "annotated_parameters": [
-            "title"
-          ],
+          "annotated_parameters": ["title"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -3663,9 +3285,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 89,
-          "parameters": [
-            "title"
-          ],
+          "parameters": ["title"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3693,9 +3313,7 @@
           "symbol": "conceptledger/cli.py:new_command"
         },
         {
-          "annotated_parameters": [
-            "selector"
-          ],
+          "annotated_parameters": ["selector"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -3707,9 +3325,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 97,
-          "parameters": [
-            "selector"
-          ],
+          "parameters": ["selector"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3737,9 +3353,7 @@
           "symbol": "conceptledger/cli.py:use_command"
         },
         {
-          "annotated_parameters": [
-            "ctx"
-          ],
+          "annotated_parameters": ["ctx"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -3751,9 +3365,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 105,
-          "parameters": [
-            "ctx"
-          ],
+          "parameters": ["ctx"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3781,11 +3393,7 @@
           "symbol": "conceptledger/cli.py:list_command"
         },
         {
-          "annotated_parameters": [
-            "ctx",
-            "selector",
-            "json_output"
-          ],
+          "annotated_parameters": ["ctx", "selector", "json_output"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -3797,11 +3405,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 146,
-          "parameters": [
-            "ctx",
-            "selector",
-            "json_output"
-          ],
+          "parameters": ["ctx", "selector", "json_output"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3841,11 +3445,7 @@
           "symbol": "conceptledger/cli.py:status"
         },
         {
-          "annotated_parameters": [
-            "ctx",
-            "selector",
-            "json_output"
-          ],
+          "annotated_parameters": ["ctx", "selector", "json_output"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -3857,11 +3457,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 186,
-          "parameters": [
-            "ctx",
-            "selector",
-            "json_output"
-          ],
+          "parameters": ["ctx", "selector", "json_output"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3919,13 +3515,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 217,
-          "parameters": [
-            "ctx",
-            "selector",
-            "full",
-            "details",
-            "json_output"
-          ],
+          "parameters": ["ctx", "selector", "full", "details", "json_output"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -3977,10 +3567,7 @@
           "symbol": "conceptledger/cli.py:view"
         },
         {
-          "annotated_parameters": [
-            "selector",
-            "file"
-          ],
+          "annotated_parameters": ["selector", "file"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -3992,10 +3579,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 234,
-          "parameters": [
-            "selector",
-            "file"
-          ],
+          "parameters": ["selector", "file"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4029,10 +3613,7 @@
           "symbol": "conceptledger/cli.py:export"
         },
         {
-          "annotated_parameters": [
-            "images",
-            "concept"
-          ],
+          "annotated_parameters": ["images", "concept"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4044,10 +3625,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 250,
-          "parameters": [
-            "images",
-            "concept"
-          ],
+          "parameters": ["images", "concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4081,10 +3659,7 @@
           "symbol": "conceptledger/cli.py:capture_add"
         },
         {
-          "annotated_parameters": [
-            "concept",
-            "camera"
-          ],
+          "annotated_parameters": ["concept", "camera"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4096,10 +3671,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 261,
-          "parameters": [
-            "concept",
-            "camera"
-          ],
+          "parameters": ["concept", "camera"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4133,9 +3705,7 @@
           "symbol": "conceptledger/cli.py:capture_camera"
         },
         {
-          "annotated_parameters": [
-            "concept"
-          ],
+          "annotated_parameters": ["concept"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4147,9 +3717,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 271,
-          "parameters": [
-            "concept"
-          ],
+          "parameters": ["concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4177,10 +3745,7 @@
           "symbol": "conceptledger/cli.py:capture_list"
         },
         {
-          "annotated_parameters": [
-            "concept",
-            "yes"
-          ],
+          "annotated_parameters": ["concept", "yes"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4192,10 +3757,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 279,
-          "parameters": [
-            "concept",
-            "yes"
-          ],
+          "parameters": ["concept", "yes"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4246,12 +3808,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 292,
-          "parameters": [
-            "kind",
-            "file",
-            "concept",
-            "record_revision"
-          ],
+          "parameters": ["kind", "file", "concept", "record_revision"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4295,10 +3852,7 @@
           "symbol": "conceptledger/cli.py:_artifact_set"
         },
         {
-          "annotated_parameters": [
-            "kind",
-            "concept"
-          ],
+          "annotated_parameters": ["kind", "concept"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4310,10 +3864,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 302,
-          "parameters": [
-            "kind",
-            "concept"
-          ],
+          "parameters": ["kind", "concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4345,10 +3896,7 @@
           "symbol": "conceptledger/cli.py:_artifact_show"
         },
         {
-          "annotated_parameters": [
-            "file",
-            "concept"
-          ],
+          "annotated_parameters": ["file", "concept"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -4360,10 +3908,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 312,
-          "parameters": [
-            "file",
-            "concept"
-          ],
+          "parameters": ["file", "concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4397,9 +3942,7 @@
           "symbol": "conceptledger/cli.py:idea_set"
         },
         {
-          "annotated_parameters": [
-            "concept"
-          ],
+          "annotated_parameters": ["concept"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4411,9 +3954,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 321,
-          "parameters": [
-            "concept"
-          ],
+          "parameters": ["concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4441,10 +3982,7 @@
           "symbol": "conceptledger/cli.py:idea_show"
         },
         {
-          "annotated_parameters": [
-            "file",
-            "concept"
-          ],
+          "annotated_parameters": ["file", "concept"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -4456,10 +3994,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 326,
-          "parameters": [
-            "file",
-            "concept"
-          ],
+          "parameters": ["file", "concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4493,9 +4028,7 @@
           "symbol": "conceptledger/cli.py:review_set"
         },
         {
-          "annotated_parameters": [
-            "concept"
-          ],
+          "annotated_parameters": ["concept"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4507,9 +4040,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 335,
-          "parameters": [
-            "concept"
-          ],
+          "parameters": ["concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4537,10 +4068,7 @@
           "symbol": "conceptledger/cli.py:review_show"
         },
         {
-          "annotated_parameters": [
-            "file",
-            "concept"
-          ],
+          "annotated_parameters": ["file", "concept"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -4552,10 +4080,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 340,
-          "parameters": [
-            "file",
-            "concept"
-          ],
+          "parameters": ["file", "concept"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4589,10 +4114,7 @@
           "symbol": "conceptledger/cli.py:concept_set"
         },
         {
-          "annotated_parameters": [
-            "concept",
-            "draft"
-          ],
+          "annotated_parameters": ["concept", "draft"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4604,10 +4126,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 349,
-          "parameters": [
-            "concept",
-            "draft"
-          ],
+          "parameters": ["concept", "draft"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4641,10 +4160,7 @@
           "symbol": "conceptledger/cli.py:concept_show"
         },
         {
-          "annotated_parameters": [
-            "concept",
-            "draft"
-          ],
+          "annotated_parameters": ["concept", "draft"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4656,10 +4172,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 359,
-          "parameters": [
-            "concept",
-            "draft"
-          ],
+          "parameters": ["concept", "draft"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4693,10 +4206,7 @@
           "symbol": "conceptledger/cli.py:concept_path"
         },
         {
-          "annotated_parameters": [
-            "concept",
-            "yes"
-          ],
+          "annotated_parameters": ["concept", "yes"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4708,10 +4218,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 372,
-          "parameters": [
-            "concept",
-            "yes"
-          ],
+          "parameters": ["concept", "yes"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4811,9 +4318,7 @@
           "symbol": "conceptledger/cli.py:skill_path"
         },
         {
-          "annotated_parameters": [
-            "error"
-          ],
+          "annotated_parameters": ["error"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4825,9 +4330,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 408,
-          "parameters": [
-            "error"
-          ],
+          "parameters": ["error"],
           "path": "conceptledger/cli.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4892,9 +4395,7 @@
       "surface": null,
       "symbols": [
         {
-          "annotated_parameters": [
-            "s"
-          ],
+          "annotated_parameters": ["s"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4906,9 +4407,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 33,
-          "parameters": [
-            "s"
-          ],
+          "parameters": ["s"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4934,9 +4433,7 @@
           "symbol": "context_conceptledger.unpack.py:normalize_newlines"
         },
         {
-          "annotated_parameters": [
-            "path"
-          ],
+          "annotated_parameters": ["path"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4948,9 +4445,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 36,
-          "parameters": [
-            "path"
-          ],
+          "parameters": ["path"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -4976,9 +4471,7 @@
           "symbol": "context_conceptledger.unpack.py:ensure_parent_dir"
         },
         {
-          "annotated_parameters": [
-            "line"
-          ],
+          "annotated_parameters": ["line"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -4990,9 +4483,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 39,
-          "parameters": [
-            "line"
-          ],
+          "parameters": ["line"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5018,10 +4509,7 @@
           "symbol": "context_conceptledger.unpack.py:parse_fence_open"
         },
         {
-          "annotated_parameters": [
-            "line",
-            "fence"
-          ],
+          "annotated_parameters": ["line", "fence"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5033,10 +4521,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 45,
-          "parameters": [
-            "line",
-            "fence"
-          ],
+          "parameters": ["line", "fence"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5090,9 +4575,7 @@
           "symbol": "context_conceptledger.unpack.py:RepositorySection"
         },
         {
-          "annotated_parameters": [
-            "label"
-          ],
+          "annotated_parameters": ["label"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5104,9 +4587,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 54,
-          "parameters": [
-            "label"
-          ],
+          "parameters": ["label"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5132,10 +4613,7 @@
           "symbol": "context_conceptledger.unpack.py:slugify_repo_label"
         },
         {
-          "annotated_parameters": [
-            "base_label",
-            "used"
-          ],
+          "annotated_parameters": ["base_label", "used"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5147,10 +4625,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 66,
-          "parameters": [
-            "base_label",
-            "used"
-          ],
+          "parameters": ["base_label", "used"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5182,9 +4657,7 @@
           "symbol": "context_conceptledger.unpack.py:_unique_slug"
         },
         {
-          "annotated_parameters": [
-            "markdown_text"
-          ],
+          "annotated_parameters": ["markdown_text"],
           "clauses": [],
           "docstring_present": true,
           "effects": [],
@@ -5196,9 +4669,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 76,
-          "parameters": [
-            "markdown_text"
-          ],
+          "parameters": ["markdown_text"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5246,9 +4717,7 @@
           "symbol": "context_conceptledger.unpack.py:PackedMarkdown"
         },
         {
-          "annotated_parameters": [
-            "lines"
-          ],
+          "annotated_parameters": ["lines"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5260,9 +4729,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 126,
-          "parameters": [
-            "lines"
-          ],
+          "parameters": ["lines"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5288,10 +4755,7 @@
           "symbol": "context_conceptledger.unpack.py:_iter_fenced_blocks"
         },
         {
-          "annotated_parameters": [
-            "title",
-            "text_lines"
-          ],
+          "annotated_parameters": ["title", "text_lines"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5303,10 +4767,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 143,
-          "parameters": [
-            "title",
-            "text_lines"
-          ],
+          "parameters": ["title", "text_lines"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5338,9 +4799,7 @@
           "symbol": "context_conceptledger.unpack.py:_section_bounds"
         },
         {
-          "annotated_parameters": [
-            "text_lines"
-          ],
+          "annotated_parameters": ["text_lines"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5352,9 +4811,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 176,
-          "parameters": [
-            "text_lines"
-          ],
+          "parameters": ["text_lines"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5380,9 +4837,7 @@
           "symbol": "context_conceptledger.unpack.py:_parse_function_library"
         },
         {
-          "annotated_parameters": [
-            "text_lines"
-          ],
+          "annotated_parameters": ["text_lines"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5394,9 +4849,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 213,
-          "parameters": [
-            "text_lines"
-          ],
+          "parameters": ["text_lines"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5422,9 +4875,7 @@
           "symbol": "context_conceptledger.unpack.py:_parse_stubbed_files"
         },
         {
-          "annotated_parameters": [
-            "text"
-          ],
+          "annotated_parameters": ["text"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5436,9 +4887,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 253,
-          "parameters": [
-            "text"
-          ],
+          "parameters": ["text"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5464,9 +4913,7 @@
           "symbol": "context_conceptledger.unpack.py:parse_packed_markdown"
         },
         {
-          "annotated_parameters": [
-            "s"
-          ],
+          "annotated_parameters": ["s"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5478,9 +4925,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 283,
-          "parameters": [
-            "s"
-          ],
+          "parameters": ["s"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5524,13 +4969,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 286,
-          "parameters": [
-            "stub",
-            "defs",
-            "canonical",
-            "strict",
-            "issues"
-          ],
+          "parameters": ["stub", "defs", "canonical", "strict", "issues"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5580,9 +5019,7 @@
           "symbol": "context_conceptledger.unpack.py:_apply_canonical_into_stub"
         },
         {
-          "annotated_parameters": [
-            "message"
-          ],
+          "annotated_parameters": ["message"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5594,9 +5031,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 309,
-          "parameters": [
-            "message"
-          ],
+          "parameters": ["message"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5644,11 +5079,7 @@
           "symbol": "context_conceptledger.unpack.py:UnpackIssue"
         },
         {
-          "annotated_parameters": [
-            "issues",
-            "path",
-            "message"
-          ],
+          "annotated_parameters": ["issues", "path", "message"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5660,11 +5091,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 409,
-          "parameters": [
-            "issues",
-            "path",
-            "message"
-          ],
+          "parameters": ["issues", "path", "message"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5702,9 +5129,7 @@
           "symbol": "context_conceptledger.unpack.py:_record_warning"
         },
         {
-          "annotated_parameters": [
-            "issues"
-          ],
+          "annotated_parameters": ["issues"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5716,9 +5141,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 414,
-          "parameters": [
-            "issues"
-          ],
+          "parameters": ["issues"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5744,10 +5167,7 @@
           "symbol": "context_conceptledger.unpack.py:_raise_if_warning_failure"
         },
         {
-          "annotated_parameters": [
-            "enabled",
-            "message"
-          ],
+          "annotated_parameters": ["enabled", "message"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5759,15 +5179,10 @@
           "is_public": false,
           "kind": "function",
           "lineno": 423,
-          "parameters": [
-            "enabled",
-            "message"
-          ],
+          "parameters": ["enabled", "message"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
-            "known_effectful_calls": [
-              "print"
-            ],
+            "known_effectful_calls": ["print"],
             "mutates_self": false,
             "writes_global": false
           },
@@ -5796,9 +5211,7 @@
           "symbol": "context_conceptledger.unpack.py:_progress"
         },
         {
-          "annotated_parameters": [
-            "manifest"
-          ],
+          "annotated_parameters": ["manifest"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5810,9 +5223,7 @@
           "is_public": true,
           "kind": "function",
           "lineno": 428,
-          "parameters": [
-            "manifest"
-          ],
+          "parameters": ["manifest"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5838,10 +5249,7 @@
           "symbol": "context_conceptledger.unpack.py:manifest_sha256"
         },
         {
-          "annotated_parameters": [
-            "machine_header",
-            "manifest"
-          ],
+          "annotated_parameters": ["machine_header", "manifest"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5853,10 +5261,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 438,
-          "parameters": [
-            "machine_header",
-            "manifest"
-          ],
+          "parameters": ["machine_header", "manifest"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -5888,11 +5293,7 @@
           "symbol": "context_conceptledger.unpack.py:_verify_machine_header"
         },
         {
-          "annotated_parameters": [
-            "root",
-            "rel",
-            "text"
-          ],
+          "annotated_parameters": ["root", "rel", "text"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -5904,11 +5305,7 @@
           "is_public": false,
           "kind": "function",
           "lineno": 460,
-          "parameters": [
-            "root",
-            "rel",
-            "text"
-          ],
+          "parameters": ["root", "rel", "text"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
             "known_effectful_calls": [],
@@ -6133,9 +5530,7 @@
           "symbol": "context_conceptledger.unpack.py:_default_pack_path"
         },
         {
-          "annotated_parameters": [
-            "argv"
-          ],
+          "annotated_parameters": ["argv"],
           "clauses": [],
           "docstring_present": false,
           "effects": [],
@@ -6147,14 +5542,10 @@
           "is_public": true,
           "kind": "function",
           "lineno": 585,
-          "parameters": [
-            "argv"
-          ],
+          "parameters": ["argv"],
           "path": "context_conceptledger.unpack.py",
           "purity_facts": {
-            "known_effectful_calls": [
-              "print"
-            ],
+            "known_effectful_calls": ["print"],
             "mutates_self": false,
             "writes_global": false
           },
